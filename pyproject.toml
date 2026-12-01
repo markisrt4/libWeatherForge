@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "libweatherforge"
+version = "0.1.0.dev0"
+description = "Standalone Python weather library"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["requests>=2.32,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+quality = ["ruff>=0.6", "mypy>=1.11", "types-requests>=2.32", "build>=1.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["weatherforge", "weatherforge.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/weatherforge"]
