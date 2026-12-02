@@ -15,7 +15,7 @@ python3 -m venv .venv-probe
 . .venv-probe/bin/activate
 python -m pip install build
 python -m build --wheel
-python -m pip install './dist/libweatherforge-0.1.0.dev0-py3-none-any.whl[api,moon,radar]'
+python -m pip install './dist/libweatherforge-0.1.0-py3-none-any.whl[api,moon,radar]'
 python -m pip check
 python component_test/weatherforge_tui.py
 ```
