@@ -7,6 +7,8 @@ import argparse
 from datetime import UTC, datetime
 from time import time
 
+from _measurements import measurement
+
 from weatherforge.city import CityWeatherProvider, city_value
 from weatherforge.models import WeatherCity
 
@@ -29,8 +31,7 @@ def main() -> int:
         anchor = int(time() // 3600) * 3600
         value = city_value(weather, args.kind, args.hours, args.period, anchor)
         unit = {"temperature": "°C", "wind": "km/h", "precipitation": "mm"}[args.kind]
-        result = "unavailable" if value is None else f"{value:.1f} {unit}"
-        print(f"{weather.city.name}: {result}")
+        measurement(weather.city.name, value, unit)
         print(
             f"{args.kind} · {args.period} · {args.hours}h · anchor {datetime.fromtimestamp(anchor).astimezone().isoformat()}"
         )

@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from _measurements import measurement
+
 from weatherforge.forecast_cache import ForecastCache
 from weatherforge.models import WeatherLocation
 from weatherforge.providers.open_meteo import OpenMeteoWeatherProvider
@@ -40,11 +42,11 @@ def main() -> int:
     print(f"Provider: {state.source.display_name} ({state.source.provider_id})")
     print(f"Location: {state.location_name}")
     print(f"Position: {state.latitude:.5f}, {state.longitude:.5f}")
-    print(f"Temperature: {state.current.temperature_k} K")
-    print(f"Feels like: {state.current.apparent_temperature_k} K")
+    measurement("Temperature", state.current.temperature_k, "K")
+    measurement("Feels like", state.current.apparent_temperature_k, "K")
     print(f"Humidity: {state.current.relative_humidity}")
     print(f"Condition: {state.current.condition.value}")
-    print(f"Wind: {state.current.wind_speed_m_s} m/s")
+    measurement("Wind", state.current.wind_speed_m_s, "m/s")
     print(f"Hourly forecasts: {len(state.hourly)}")
     print(f"Daily forecasts: {len(state.daily)}")
 

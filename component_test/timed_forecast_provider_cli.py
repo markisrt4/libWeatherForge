@@ -6,6 +6,8 @@
 import argparse
 from datetime import UTC, datetime, timedelta
 
+from _measurements import measurement
+
 from weatherforge.models import TimedLocation
 from weatherforge.timed_forecast import TimedForecastProvider
 
@@ -35,7 +37,7 @@ def main() -> None:
         ("Precipitation chance", forecast.rain_probability_percent, "%"),
         ("Wind", forecast.wind_kmh, "km/h"),
     ):
-        print(f"{label}: unavailable" if value is None else f"{label}: {value:.1f} {unit}")
+        measurement(label, value, unit)
 
 
 if __name__ == "__main__":

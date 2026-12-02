@@ -22,12 +22,15 @@ python component_test/weatherforge_tui.py
 
 The interactive view uses Python's standard-library `curses` module, like
 OpenRoadCode's terminal demos. Use **Up/Down** to select a probe, **Enter**
-to run it, **A** to run all, and **O** for the offline probes. Use
+to run it, **A** to run all, and **O** for the offline probes. Press **U** to
+toggle metric and US units without rerunning the selected probe. Use
 **Page Up/Page Down** to scroll the selected probe's output, **P** to open
 its PNG in the system image viewer, and **Q** to quit. On terminals at least
 72 columns wide, the probe list is on the left and output is on the right.
-The footer shows the location, GDAL availability, and the selected
-artifact path. Full logs are saved under `logs/` in the artifact directory.
+The output pane shows the provider and any generated PNG. The footer shows
+the location, display units, and selected probe's result. GDAL availability
+appears when you select a native rendering probe. Full logs are saved under
+`logs/` in the artifact directory.
 Use `--plain` for
 the numbered menu on terminals without curses.
 
@@ -47,6 +50,11 @@ on failure. `--run offline` runs the moon and local REST socket probes without
 contacting weather providers. The dashboard starts its own temporary loopback
 API listener. `--location LATITUDE LONGITUDE` selects a point for the forecast,
 alert, and HRRR probes. The RainViewer check uses a fixed tile near Detroit.
+
+**Weather at a glance** combines current conditions, the daily outlook,
+active alerts, and lunar illumination for the selected coordinates. It
+shares the point forecast cache and marks stale data when used. It reports
+each provider's availability separately.
 
 | Area | Probe and expected result |
 | --- | --- |

@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from _measurements import render_line
+
 HERE = Path(__file__).resolve().parent
 OFFLINE_PROBES = (9, 10)
 GDAL_PROBES = {6, 7, 8}
@@ -86,12 +88,13 @@ def api_probe(output: Path) -> bool:
 
 
 def _curses_dashboard(
-    labels: list[str], output: Path, latitude: str, longitude: str
+    probes: list[tuple[str, str]], output: Path, latitude: str, longitude: str
 ) -> None:
     import curses
 
     logs = output / "logs"
     logs.mkdir(exist_ok=True)
+    labels = [label for label, _ in probes]
 
     def dashboard(screen: curses.window) -> None:
         screen.keypad(True)
@@ -113,6 +116,7 @@ def _curses_dashboard(
         active: tuple[int, subprocess.Popen[bytes]] | None = None
         viewer: subprocess.Popen[bytes] | None = None
         notice = ""
+        units = "metric"
 
         def draw(
             row: int, column: int, text: str, attributes: int = 0, limit: int | None = None
@@ -141,6 +145,7 @@ def _curses_dashboard(
                     ],
                     stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
                     start_new_session=True,
+                    env={**os.environ, "WEATHERFORGE_TUI": "1"},
                 )
 
         def show_output(top: int, column: int, height: int) -> None:
@@ -152,6 +157,7 @@ def _curses_dashboard(
                 lines = ["Run this probe to view its output."]
             start_line = max(0, len(lines) - height - scroll)
             for row, line in enumerate(lines[start_line:start_line + height], top):
+                line = render_line(line, units)
                 draw(row, column, "".join(char if char.isprintable() else " " for char in line))
 
         try:
@@ -159,7 +165,7 @@ def _curses_dashboard(
                 completed = None
                 if viewer is not None and viewer.poll() is not None:
                     if viewer.returncode:
-                        notice = "Image viewer could not open the PNG. Use the displayed path."
+                        notice = "Image viewer could not open the PNG."
                     viewer = None
                 if active is not None:
                     index, process = active
@@ -199,20 +205,26 @@ def _curses_dashboard(
                     for row in range(2, footer):
                         draw(row, sidebar, "|", curses.A_DIM)
                 draw(top, column, f"Output  {labels[selected]}", curses.A_BOLD)
-                output_height = max(0, footer - top - 1)
-                show_output(top + 1, column, output_height)
+                draw(top + 1, column, f"Source: {probes[selected][1]}", curses.A_DIM)
                 draw(footer, 1, "-" * max(0, width - 2), curses.A_DIM)
                 requirement = gdal_problem() or "GDAL with GRIB available"
-                draw(footer + 1, 1, f"Location {latitude}, {longitude} | {requirement}")
                 artifact = output / PNG_ARTIFACTS[selected] if selected in PNG_ARTIFACTS else None
-                if artifact is not None:
-                    draw(footer + 2, 1, f"PNG  {artifact}" + (
-                        "" if artifact.is_file() else " (not generated yet)"
-                    ))
-                else:
-                    draw(footer + 2, 1, f"Log  {log_path(selected)}")
-                draw(footer + 3, 1, notice or "Probes 7–9 require system GDAL with GRIB support.")
-                draw(height - 2, 1, "Up/Down Select | Enter Run | A All | O Offline", curses.A_BOLD)
+                output_start = top + 2
+                if artifact is not None and artifact.is_file():
+                    draw(output_start, column, f"PNG: {artifact.name}  [P to open]")
+                    output_start += 1
+                output_height = max(0, footer - output_start)
+                show_output(output_start, column, output_height)
+                unit_label = "Metric" if units == "metric" else "US"
+                draw(footer + 1, 1, f"Location {latitude}, {longitude} | Units {unit_label}")
+                result = status[selected]
+                draw(footer + 2, 1, f"{result}  {labels[selected]}", colors.get(result, 0))
+                if notice or selected in GDAL_PROBES:
+                    draw(footer + 3, 1, notice or requirement)
+                draw(
+                    height - 2, 1, "Up/Down Select | Enter Run | A All | O Offline | U Units",
+                    curses.A_BOLD,
+                )
                 draw(height - 1, 1, "PgUp/PgDn Scroll output | P Open PNG | Q Quit")
                 screen.refresh()
 
@@ -226,12 +238,14 @@ def _curses_dashboard(
                 elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
                     delta = max(1, output_height)
                     scroll = max(0, scroll + (delta if key == curses.KEY_PPAGE else -delta))
+                elif key in (ord("u"), ord("U")):
+                    units = "us" if units == "metric" else "metric"
                 elif key in (ord("p"), ord("P")):
                     opener = shutil.which("termux-open") or shutil.which("xdg-open")
                     if artifact is None or not artifact.is_file():
                         notice = "No PNG is available for the selected probe."
                     elif not opener:
-                        notice = "No image opener found. Open the PNG path shown below."
+                        notice = f"No image opener found. PNG: {artifact}"
                     elif viewer is None:
                         try:
                             viewer = subprocess.Popen(
@@ -296,38 +310,46 @@ def main() -> int:
     def offline_cache() -> bool:
         return probe("open_meteo_provider_cli.py", *point, *cache, "--offline")
 
-    checks: list[tuple[str, Callable[[], bool]]] = [
-        ("Open-Meteo point forecast and cache", point_forecast),
-        ("Cached point forecast offline", offline_cache),
-        ("Open-Meteo city forecast", lambda: probe("city_weather_provider_cli.py", *location)),
-        ("Open-Meteo timed forecast", lambda: probe("timed_forecast_provider_cli.py", *location)),
-        ("NWS alerts", lambda: probe("nws_weather_alert_provider_cli.py", *point)),
-        ("RainViewer PNG and Classic palette", lambda: probe(
+    checks: list[tuple[str, str, Callable[[], bool]]] = [
+        ("Point forecast", "Open-Meteo", point_forecast),
+        ("Offline forecast", "Open-Meteo cache", offline_cache),
+        ("City forecast", "Open-Meteo", lambda: probe("city_weather_provider_cli.py", *location)),
+        ("Timed forecast", "Open-Meteo", lambda: probe("timed_forecast_provider_cli.py", *location)),
+        ("Weather alerts", "National Weather Service", lambda: probe(
+            "nws_weather_alert_provider_cli.py", *point,
+        )),
+        ("Observed radar", "RainViewer", lambda: probe(
             "rainviewer_radar_provider_cli.py", "--tile", "7", "34", "47", "--palette", "classic",
             "--cache", str(output / "rainviewer-cache"), "--output", str(output / "rainviewer.png"),
             "--verify-cache",
         )),
-        ("HRRR reflectivity", lambda: probe(
+        ("Forecast radar", "NOAA HRRR", lambda: probe(
             "hrrr_radar_provider_cli.py", *location, "--cache", str(output / "hrrr-cache"),
             "--output", str(output / "hrrr.png"), "--verify-cache",
         )),
-        ("HRRR temperature", lambda: probe(
+        ("Temperature map", "NOAA HRRR", lambda: probe(
             "hrrr_map_layer_cli.py", "--kind", "temperature", *location,
             "--cache", str(output / "hrrr-cache"), "--output", str(output / "temperature.png"),
         )),
-        ("HRRR wind", lambda: probe(
+        ("Wind map", "NOAA HRRR", lambda: probe(
             "hrrr_map_layer_cli.py", "--kind", "wind", *location,
             "--cache", str(output / "hrrr-cache"), "--output", str(output / "wind.png"),
         )),
-        ("Moon phases offline", lambda: probe("moon_cycle_cli.py", "--at", "2024-04-08T18:21:00Z")),
-        ("REST API over loopback", lambda: api_probe(output)),
+        ("Moon phases", "Astronomy Engine", lambda: probe(
+            "moon_cycle_cli.py", "--at", "2024-04-08T18:21:00Z",
+        )),
+        ("REST API", "WeatherForge loopback", lambda: api_probe(output)),
+        ("Weather at a glance", "Open-Meteo, NWS, Astronomy Engine", lambda: probe(
+            "weather_summary_cli.py", *point, *cache,
+        )),
     ]
     status: dict[int, str] = {}
 
-    def run(indices: range | tuple[int, ...], *, batch: bool = False) -> int:
+    def run(indices: range | tuple[int, ...], *, batch: bool = False, quiet: bool = False) -> int:
         for index in indices:
-            label, execute = checks[index]
-            print(f"\n{label}", flush=True)
+            label, _, execute = checks[index]
+            if not quiet:
+                print(f"\n{label}", flush=True)
             if batch and index == 1 and not ready:
                 status[index] = "SKIP (point forecast failed)"
             else:
@@ -337,17 +359,18 @@ def main() -> int:
                     status[index] = "FAIL"
                 else:
                     status[index] = "PASS" if execute() else "FAIL"
-            print(status[index], flush=True)
-        print("\nResults", flush=True)
-        for index in indices:
-            print(f"  {status[index]:28} {checks[index][0]}", flush=True)
-        print(f"\nArtifacts and caches: {output}", flush=True)
+            if not quiet:
+                print(status[index], flush=True)
+        if not quiet:
+            print("\nResults", flush=True)
+            for index in indices:
+                print(f"  {status[index]:28} {checks[index][0]}", flush=True)
         return int(any(status[index] == "FAIL" for index in indices))
 
     if args.probe is not None:
         if not 1 <= args.probe <= len(checks):
             parser.error("Probe number is out of range")
-        return run((args.probe - 1,))
+        return run((args.probe - 1,), quiet=True)
     if args.run == "offline":
         return run(OFFLINE_PROBES)
     if args.run == "all":
@@ -360,14 +383,14 @@ def main() -> int:
         and os.environ.get("TERM") not in (None, "", "dumb")
     ):
         try:
-            _curses_dashboard([label for label, _ in checks], output, lat, lon)
+            _curses_dashboard([(label, source) for label, source, _ in checks], output, lat, lon)
             return 0
         except (ImportError, RuntimeError) as error:
             print(f"Curses unavailable ({error}). Using the plain menu.")
 
     while True:
         print("\nWeatherForge component tests")
-        for index, (label, _) in enumerate(checks, start=1):
+        for index, (label, _, _) in enumerate(checks, start=1):
             print(f" {index:2}  {label:36} {status.get(index - 1, '')}")
         try:
             selection = input("\nSelect a probe, A for all, or Q to quit: ").strip().lower()
