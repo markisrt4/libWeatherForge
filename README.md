@@ -16,7 +16,8 @@ to look up a specific instant.
 `weatherforge.moon.moon_position(latitude, longitude, at)` uses the same
 extra to compute where to point from an observer's location. It returns true
 azimuth, elevation, and an east–north–up unit vector. Both calculations
-are available through the [REST API](docs/api.md).
+are available through the [REST API](docs/api.md). Use `moon_track()` to
+sample the pointing direction over a time interval.
 
 The [NWS active-alert provider](src/weatherforge/providers/nws_weather_alert.py)
 returns normalized alerts for a coordinate through `WeatherAlertProviderIf`.

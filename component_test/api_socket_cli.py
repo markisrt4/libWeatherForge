@@ -12,6 +12,7 @@ _REQUIRED_PATHS = {
     "/v1/alerts",
     "/v1/moon",
     "/v1/moon/position",
+    "/v1/moon/track",
     "/v1/radar/frames",
     "/v1/model-layers/{kind}/frame",
     "/v1/tiles/{frame_id}/{z}/{x}/{y}.png",
@@ -60,6 +61,13 @@ def main() -> None:
         or set(position["direction_enu"]) != {"east", "north", "up"}
     ):
         parser.exit(1, "Offline moon position did not match the expected contract.\n")
+
+    status, track = _get(
+        base + "/v1/moon/track?latitude=42.33&longitude=-83.05&start=2024-04-08T18%3A21%3A00Z"
+        "&duration_seconds=600&step_seconds=300"
+    )
+    if status != 200 or not isinstance(track, dict) or len(track.get("samples", [])) != 3:
+        parser.exit(1, "Offline Moon track did not match the expected contract.\n")
 
     status, _ = _get(base + "/v1/tiles/unregistered-probe-frame/1/0/0.png")
     if status != 404:

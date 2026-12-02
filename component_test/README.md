@@ -67,6 +67,7 @@ each provider's availability separately.
 | HRRR reflectivity | `python component_test/hrrr_radar_provider_cli.py --frame 1 --output hrrr.png` prints the model coverage and writes a rendered PNG. Tile mode requires the `radar` extra and GDAL. |
 | HRRR temperature and wind | `python component_test/hrrr_map_layer_cli.py --kind wind --location 42.33 -83.05` renders a wind tile. Repeat with `--kind temperature`. Both require the `radar` extra and GDAL. |
 | Lunar cycle and position | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z --location 42.33 -83.05` reports the phase, next four events, and pointing direction. Requires the `moon` extra and works offline. |
+| Lunar track | Add `--track` to the lunar position command to print the next hour of pointing angles every five minutes. Use `--duration-seconds` and `--step-seconds` to change the window. |
 
 ## REST over a real socket
 

@@ -73,6 +73,7 @@ tests from [OpenRoadCode revision 98109fb](https://github.com/markisrt4/OpenRoad
 | `GET /v1/tiles/{frame_id}/{z}/{x}/{y}.png` | PNG for a previously discovered frame |
 | `GET /v1/moon` | Lunar phase and illumination at an optional timestamp, plus upcoming principal phases |
 | `GET /v1/moon/position` | Observer-relative lunar pointing angles and an ENU unit vector |
+| `GET /v1/moon/track` | Time-ordered sequence of lunar pointing samples for one observer |
 
 Validate coordinates, timestamps with UTC offsets, and batch sizes before making
 provider calls. Use ISO 8601 UTC timestamps for instants and retain forecast
@@ -112,6 +113,8 @@ Moon position uses observer-relative equatorial coordinates so the result
 includes lunar parallax. The direction points to the Moon's center. The
 airless calculation is the default, and standard atmospheric refraction is
 optional. Two fixed-date airless positions are checked against PyEphem 4.2.1.
+Moon tracks apply the same position model at each UTC sample time and
+include both ends of the requested window.
 
 ## Forge CI
 

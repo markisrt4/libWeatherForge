@@ -40,6 +40,14 @@ See the [Ethernet IDD](ethernet_idd.md) for listener ownership and port allocati
   topocentric pointing direction and lunar phase. Optional parameters are
   `at` (defaults to now), `altitude_m` (defaults to sea level), and
   `refraction` (defaults to false).
+- `GET /v1/moon/track` uses the same coordinates, altitude, and refraction
+  options. It accepts an optional offset-aware `start` and returns a
+  `samples` array of Moon position objects in chronological order. The
+  default window is one hour with a five-minute step. Set
+  `duration_seconds` and `step_seconds` to customize the window. Both
+  parameters accept 1 through 86,400 seconds, with a maximum of 361
+  samples per request. The start and end are always included, so the last
+  step can be shorter than requested.
 
 ```sh
 curl -H 'Content-Type: application/json' \

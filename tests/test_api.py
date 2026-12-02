@@ -177,3 +177,25 @@ def test_moon_position_returns_enu_and_validates_input(tmp_path):
         assert client.get(
             "/v1/moon/position", params={**params, "at": "2024-04-08T18:21:00"}
         ).status_code == 422
+
+
+def test_moon_track_returns_ordered_positions_and_bounds_samples(tmp_path):
+    pytest.importorskip("astronomy")
+    params = {
+        **COORDINATES,
+        "start": "2024-04-08T14:21:00-04:00",
+        "duration_seconds": 650,
+        "step_seconds": 300,
+    }
+    with TestClient(create_app(tmp_path)) as client:
+        response = client.get("/v1/moon/track", params=params)
+        assert response.status_code == 200, response.text
+        samples = response.json()["samples"]
+        assert [item["at"] for item in samples] == [
+            "2024-04-08T18:21:00Z",
+            "2024-04-08T18:26:00Z",
+            "2024-04-08T18:31:00Z",
+            "2024-04-08T18:31:50Z",
+        ]
+        assert samples[0]["direction_enu"] != samples[-1]["direction_enu"]
+        assert client.get("/v1/moon/track", params={**params, "step_seconds": 1}).status_code == 422

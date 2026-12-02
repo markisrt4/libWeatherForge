@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("astronomy")
 
-from weatherforge.moon import MoonPhase, moon_cycle, moon_position
+from weatherforge.moon import MoonPhase, moon_cycle, moon_position, moon_track
 
 
 def test_principal_phases_match_us_naval_observatory() -> None:
@@ -119,3 +119,27 @@ def test_position_rejects_invalid_observer(
 ) -> None:
     with pytest.raises(ValueError):
         moon_position(latitude, longitude, altitude_m=altitude_m)
+
+
+def test_track_preserves_endpoints_and_samples_the_same_pointing_model() -> None:
+    start = datetime(2024, 4, 8, 14, 21, tzinfo=timezone(timedelta(hours=-4)))
+    samples = moon_track(
+        42.33, -83.05, start, duration_seconds=650, step_seconds=300, refraction=True
+    )
+    expected = [start.astimezone(UTC) + timedelta(seconds=offset) for offset in (0, 300, 600, 650)]
+    assert [sample.at for sample in samples] == expected
+    assert samples[0] == moon_position(42.33, -83.05, start, refraction=True)
+    assert samples[0].direction_enu != samples[-1].direction_enu
+    assert all(sample.refraction for sample in samples)
+    assert len(moon_track(42.33, -83.05, start, duration_seconds=60)) == 2
+
+
+@pytest.mark.parametrize(("duration", "step"), [(0, 1), (86401, 300), (3600, 0), (361, 1)])
+def test_track_rejects_invalid_windows_and_oversized_results(duration: int, step: int) -> None:
+    with pytest.raises(ValueError):
+        moon_track(42.33, -83.05, duration_seconds=duration, step_seconds=step)
+
+
+def test_track_end_must_be_in_range() -> None:
+    with pytest.raises(ValueError, match="1900 and 2099"):
+        moon_track(42.33, -83.05, datetime(2099, 12, 31, 23, 59, tzinfo=UTC))

@@ -208,6 +208,10 @@ class MoonPositionResponse(Coordinates, PhaseEvent):
     illuminated_fraction: float
 
 
+class MoonTrackResponse(BaseModel):
+    samples: list[MoonPositionResponse]
+
+
 class FrameResponse(BaseModel):
     id: str
     kind: Literal["rainviewer", "hrrr", "temperature", "wind"]

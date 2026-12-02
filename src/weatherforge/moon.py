@@ -16,6 +16,7 @@ __all__ = [
     "MoonPosition",
     "moon_cycle",
     "moon_position",
+    "moon_track",
 ]
 
 
@@ -166,4 +167,47 @@ def moon_position(
         refraction,
         phase,
         illuminated_fraction,
+    )
+
+
+def moon_track(
+    latitude: float,
+    longitude: float,
+    start: datetime | None = None,
+    *,
+    duration_seconds: int = 3600,
+    step_seconds: int = 300,
+    altitude_m: float = 0.0,
+    refraction: bool = False,
+) -> tuple[MoonPosition, ...]:
+    """Sample the Moon's pointing direction over a time interval.
+
+    @param latitude Latitude in degrees north.
+    @param longitude Longitude in degrees east.
+    @param start Offset-aware start time, defaulting to current UTC time.
+    @param duration_seconds Track duration, from 1 to 86,400 seconds.
+    @param step_seconds Sample interval, from 1 to 86,400 seconds.
+    @param altitude_m Observer altitude in meters above sea level.
+    @param refraction Apply standard atmospheric refraction.
+    @return Up to 361 chronological positions including both endpoints.
+    """
+    if not 1 <= duration_seconds <= 86400:
+        raise ValueError("Track duration must be between 1 and 86400 seconds")
+    if not 1 <= step_seconds <= 86400:
+        raise ValueError("Track step must be between 1 and 86400 seconds")
+    if (duration_seconds + step_seconds - 1) // step_seconds + 1 > 361:
+        raise ValueError("A Moon track can contain at most 361 positions")
+
+    start, _ = _observation_time(start)
+    end = start + timedelta(seconds=duration_seconds)
+    _observation_time(end)
+    return tuple(
+        moon_position(
+            latitude,
+            longitude,
+            start + timedelta(seconds=offset),
+            altitude_m=altitude_m,
+            refraction=refraction,
+        )
+        for offset in (*range(0, duration_seconds, step_seconds), duration_seconds)
     )
