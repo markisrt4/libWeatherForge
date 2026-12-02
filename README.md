@@ -13,6 +13,11 @@ offline and returns the current phase, waxing state, illuminated fraction,
 and the next four principal phases in UTC. Pass an offset-aware datetime
 to look up a specific instant.
 
+`weatherforge.moon.moon_position(latitude, longitude, at)` uses the same
+extra to compute where to point from an observer's location. It returns true
+azimuth, elevation, and an east–north–up unit vector. Both calculations
+are available through the [REST API](docs/api.md).
+
 The [NWS active-alert provider](src/weatherforge/providers/nws_weather_alert.py)
 returns normalized alerts for a coordinate through `WeatherAlertProviderIf`.
 Clients can supply their own identifying `user_agent` for NWS requests. The

@@ -66,7 +66,7 @@ each provider's availability separately.
 | RainViewer metadata and PNG | `python component_test/rainviewer_radar_provider_cli.py --tile 7 34 47 --palette classic` creates a PNG. Omit `--tile` for metadata alone. Tile mode requires the `radar` extra. |
 | HRRR reflectivity | `python component_test/hrrr_radar_provider_cli.py --frame 1 --output hrrr.png` prints the model coverage and writes a rendered PNG. Tile mode requires the `radar` extra and GDAL. |
 | HRRR temperature and wind | `python component_test/hrrr_map_layer_cli.py --kind wind --location 42.33 -83.05` renders a wind tile. Repeat with `--kind temperature`. Both require the `radar` extra and GDAL. |
-| Lunar cycle | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z` reports a new moon and four upcoming phases. Requires the `moon` extra and works offline. |
+| Lunar cycle and position | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z --location 42.33 -83.05` reports the phase, next four events, and pointing direction. Requires the `moon` extra and works offline. |
 
 ## REST over a real socket
 

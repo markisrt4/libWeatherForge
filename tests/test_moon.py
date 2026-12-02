@@ -1,12 +1,13 @@
 """Check offline lunar calculations against published phase times."""
 
 from datetime import UTC, datetime, timedelta, timezone
+from math import atan2, degrees, hypot
 
 import pytest
 
 pytest.importorskip("astronomy")
 
-from weatherforge.moon import MoonPhase, moon_cycle
+from weatherforge.moon import MoonPhase, moon_cycle, moon_position
 
 
 def test_principal_phases_match_us_naval_observatory() -> None:
@@ -64,3 +65,57 @@ def test_equivalent_utc_offsets_produce_same_cycle() -> None:
 def test_rejects_naive_times_and_unsupported_dates(at: datetime) -> None:
     with pytest.raises(ValueError):
         moon_cycle(at)
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude", "altitude_m", "at", "azimuth", "elevation"),
+    [
+        (42.33, -83.05, 0, datetime(2024, 4, 8, 18, 21, tzinfo=UTC), 200.3853, 53.4142),
+        (-33.87, 151.21, 58, datetime(2024, 4, 23, 23, 49, tzinfo=UTC), 216.1020, -34.3037),
+    ],
+)
+def test_airless_position_against_pyephem_reference(
+    latitude: float,
+    longitude: float,
+    altitude_m: float,
+    at: datetime,
+    azimuth: float,
+    elevation: float,
+) -> None:
+    # Independent PyEphem 4.2.1 observer with pressure=0.
+    position = moon_position(latitude, longitude, at, altitude_m=altitude_m)
+    assert position.azimuth_deg == pytest.approx(azimuth, abs=0.01)
+    assert position.elevation_deg == pytest.approx(elevation, abs=0.01)
+    direction = position.direction_enu
+    assert hypot(direction.east, direction.north, direction.up) == pytest.approx(1.0)
+    assert degrees(atan2(direction.east, direction.north)) % 360 == pytest.approx(azimuth, abs=0.01)
+    assert degrees(atan2(direction.up, hypot(direction.east, direction.north))) == pytest.approx(
+        elevation, abs=0.01
+    )
+    assert (direction.up > 0) == (elevation > 0)
+    cycle = moon_cycle(at)
+    assert position.phase == cycle.phase
+    assert position.illuminated_fraction == cycle.illuminated_fraction
+
+
+def test_position_refraction_and_equivalent_offsets() -> None:
+    at = datetime(2024, 4, 8, 11, 24, tzinfo=UTC)
+    local = at.astimezone(timezone(timedelta(hours=-4)))
+    geometric = moon_position(42.33, -83.05, at)
+    apparent = moon_position(42.33, -83.05, local, refraction=True)
+    assert moon_position(42.33, -83.05, local) == geometric
+    assert apparent.at == at
+    assert not geometric.refraction and apparent.refraction
+    assert apparent.elevation_deg > geometric.elevation_deg
+    assert apparent.direction_enu.up > geometric.direction_enu.up
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude", "altitude_m"),
+    [(91, 0, 0), (0, -181, 0), (float("nan"), 0, 0), (0, 0, float("inf"))],
+)
+def test_position_rejects_invalid_observer(
+    latitude: float, longitude: float, altitude_m: float
+) -> None:
+    with pytest.raises(ValueError):
+        moon_position(latitude, longitude, altitude_m=altitude_m)

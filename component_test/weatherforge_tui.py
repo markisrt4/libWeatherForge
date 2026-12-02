@@ -422,12 +422,13 @@ def main() -> int:
             ),
         ),
         (
-            "Moon phases",
+            "Moon phase and position",
             "Astronomy Engine",
             lambda: probe(
                 "moon_cycle_cli.py",
                 "--at",
                 "2024-04-08T18:21:00Z",
+                *location,
             ),
         ),
         ("REST API", "WeatherForge loopback", lambda: api_probe(output)),
