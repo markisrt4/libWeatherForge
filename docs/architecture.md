@@ -11,9 +11,9 @@ points use the same provider interfaces, models, and calculations.
 src/weatherforge/
     __init__.py      Public library imports
     models.py        Typed weather data and provider attribution
-    forecast.py      Point forecasts and forecast caching policy
+    *_if.py          Provider interfaces using ABCs and abstract methods
     city.py          City time series and weather summaries
-    route.py         Route sampling and forecasts at estimated arrival times
+    timed_forecast.py  Hourly forecasts selected by coordinates and time
     alerts.py        Alert models and provider interface
     radar/           Frame discovery, tile handling, and palettes
     moon.py          Offline lunar calculations
@@ -32,16 +32,24 @@ name. Follow the sibling repos' setuptools `src` layout and separate `dev` and
 device dependencies scoped to the adapters that need them. Document GDAL as a
 system dependency for HRRR tile rendering.
 
+Follow ORC's convention of defining each provider contract in a
+`*_provider_if.py` module with an `*ProviderIf` abstract base class. Define
+operations in terms of immutable domain models. Concrete adapters implement
+these interfaces and own transport and resource cleanup. Library callers and
+the HTTP layer can accept the interfaces so their behavior can be exercised
+with fixtures in place of live providers.
+
 ## Weather and OpenRoadCode
 
 The first port uses the point-forecast models, adapter, and normalization
 tests from [OpenRoadCode revision 98109fb](https://github.com/markisrt4/OpenRoadCode/tree/98109fb76f4b63910757a2f2e84dbbb9f3c0f9d4/controllers/weather).
 
-- Carry over ORC's Open-Meteo current, hourly, daily, city, and route forecasts.
+- Carry over ORC's Open-Meteo current, hourly, daily, and city forecasts and
+  expose hourly lookups for explicit coordinate and time pairs.
   Preserve normalized SI fields in the point models and document the units
-  carried by each city and route field.
-- Define route inputs around geometry, duration, and optional maneuver times.
-  ORC can translate its own navigation objects at the integration boundary.
+  carried by each city and timed forecast field.
+- ORC owns route sampling and arrival-time estimates. It passes the resulting
+  coordinates and timestamps to the same timed forecast lookup as any caller.
 - Bring over NWS active-alert parsing and radar support for RainViewer and HRRR.
   Expose provider identity, data timestamps, and coverage where available.
 - Use caller-supplied coordinates and keep ORC's GPS and location fallback wiring
@@ -52,15 +60,17 @@ tests from [OpenRoadCode revision 98109fb](https://github.com/markisrt4/OpenRoad
   against ORC fixtures before replacing ORC internals with library calls. Preserve
   ORC's maps, weather screens, GPS behavior, and display-unit conversions.
 
-## Proposed REST API
+## REST API
 
 | Method and path | Contract |
 | --- | --- |
 | `GET /v1/forecast` | Current, hourly, and daily weather for a coordinate pair |
 | `POST /v1/city-weather` | Hourly data for a caller-supplied batch of named coordinates |
-| `POST /v1/route-weather` | Forecasts at sampled checkpoints for a route and departure time |
+| `POST /v1/timed-forecasts` | Closest hourly forecasts for a batch of coordinate and timestamp pairs |
 | `GET /v1/alerts` | Active NWS alerts for a coordinate pair with coverage status |
 | `GET /v1/radar/frames` | Timestamped frames for a supported radar provider |
+| `GET /v1/model-layers/{kind}/frame` | The next HRRR temperature or wind frame |
+| `GET /v1/tiles/{frame_id}/{z}/{x}/{y}.png` | PNG for a previously discovered frame |
 | `GET /v1/moon` | Lunar phase and illumination at an optional timestamp, plus upcoming principal phases |
 
 Validate coordinates, timestamps with UTC offsets, and batch sizes before making
@@ -68,8 +78,8 @@ provider calls. Use ISO 8601 UTC timestamps for instants and retain forecast
 dates as provider-local calendar dates. Use explicit unit suffixes for numeric
 fields and `null` for missing measurements. Return `422` for invalid input,
 `502` for unusable upstream responses, and `504` for upstream timeouts.
-Radar frame discovery can return provider tile templates. A future tile endpoint
-would resolve provider frame IDs through the server's configured adapters.
+Tile rendering resolves server-issued frame IDs through the configured adapters.
+See the [REST API guide](api.md) for request examples and deployment settings.
 
 ## Moon cycles
 
@@ -79,11 +89,22 @@ Return the next occurrence of each principal phase in chronological order
 (new moon, first quarter, full moon, and last quarter). These are geocentric
 calculations and need no coordinates or network calls.
 
-Evaluate an offline ephemeris against published phase timestamps before selecting
-the implementation. Document its supported date range, accuracy, and any bundled
-data in the first release. Test phase boundaries, illumination around new and
-full moon, chronological event ordering, and equivalent instants supplied with
-different UTC offsets.
+The optional `moon` extra uses Astronomy Engine's bundled pure-Python
+calculations. It needs no external ephemeris downloads. The library accepts
+input instants from 1900 through 2099 UTC. Current phase names use 45-degree
+sectors centered on the conventional phases. Principal event timestamps use
+whole seconds and are strictly later than the request time at that precision.
+
+The four April–May 2024 reference events are within one minute of the
+published values. The reference table has minute precision.
+[U.S. Naval Observatory data](https://aa.usno.navy.mil/api/moon/phases/year?year=2024)
+
+With the `moon` extra installed, the offline component probe accepts an ISO
+8601 timestamp with an offset.
+
+```sh
+python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z
+```
 
 ## Forge CI
 

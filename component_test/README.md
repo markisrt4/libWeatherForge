@@ -1,0 +1,65 @@
+# libWeatherForge component tests
+
+Run these probes from the repository root with libWeatherForge installed.
+The fixture-based tests under `tests/` cover provider failures, cache
+recovery, and HTTP contracts. These probes exercise installed entry points,
+a real listening socket, live providers, or system GDAL.
+
+## Terminal dashboard
+
+Build the wheel from the repository root and install it with the extras used
+by the dashboard. The build creates the wheel under `dist/`.
+
+```sh
+python3 -m venv .venv-probe
+. .venv-probe/bin/activate
+python -m pip install build
+python -m build --wheel
+python -m pip install './dist/libweatherforge-0.1.0.dev0-py3-none-any.whl[api,moon,radar]'
+python -m pip check
+python component_test/weatherforge_tui.py
+```
+
+Select a probe by number or run
+all probes with **A**. The dashboard shows each probe's output and summarizes
+pass, fail, and skip results. PNGs, caches, and the API startup log stay under
+`build/component-probes/` by default. Use `--output-dir` to select another
+directory.
+
+`--run all` runs the same probes without the menu and returns a nonzero status
+on failure. `--run offline` runs the moon and local REST socket probes without
+contacting weather providers. The dashboard starts its own temporary loopback
+API listener. `--location LATITUDE LONGITUDE` selects a point for the forecast,
+alert, and HRRR probes. The RainViewer check uses a fixed tile near Detroit.
+
+| Area | Probe and expected result |
+| --- | --- |
+| Current, hourly, and daily forecast | `python component_test/open_meteo_provider_cli.py --latitude 42.33 --longitude -83.05` prints provider attribution and both forecast counts. |
+| Persistent forecast cache | Run the point probe with `--cache ./forecast-cache`, then repeat with the same arguments plus `--offline`. The second run reports `Cached: True`. |
+| City observations and forecast | `python component_test/city_weather_provider_cli.py --location 42.33 -83.05` prints hourly coverage and a selected value. Recent values are model estimates. |
+| Forecast at a coordinate and time | `python component_test/timed_forecast_provider_cli.py --location 42.33 -83.05 --hours 2` prints the requested time and selected forecast hour. |
+| NWS alerts | `python component_test/nws_weather_alert_provider_cli.py --latitude 42.33 --longitude -83.05` prints active alerts. A successful empty response is valid. |
+| RainViewer metadata and PNG | `python component_test/rainviewer_radar_provider_cli.py --tile 7 34 47 --palette classic` creates a PNG. Omit `--tile` for metadata alone. Tile mode requires the `radar` extra. |
+| HRRR reflectivity | `python component_test/hrrr_radar_provider_cli.py --frame 1 --output hrrr.png` prints the model coverage and writes a rendered PNG. Tile mode requires the `radar` extra and GDAL. |
+| HRRR temperature and wind | `python component_test/hrrr_map_layer_cli.py --kind wind --location 42.33 -83.05` renders a wind tile. Repeat with `--kind temperature`. Both require the `radar` extra and GDAL. |
+| Lunar cycle | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z` reports a new moon and four upcoming phases. Requires the `moon` extra and works offline. |
+
+## REST over a real socket
+
+Install the `api` and `moon` extras and start the API on the listener listed
+in the [Ethernet IDD](../docs/ethernet_idd.md).
+
+```sh
+python -m uvicorn weatherforge.api:create_app --factory --host 127.0.0.1 --port 8773
+```
+
+From a second terminal, run the offline socket probe.
+
+```sh
+python component_test/api_socket_cli.py
+```
+
+Expect the OpenAPI route inventory, a fixed lunar calculation, and HTTP 404
+for an unregistered frame to pass. For live REST data use the
+[API guide](../docs/api.md). For traceability to the original ORC probes, use
+the [migration tracker](../docs/orc-test-migration.md).

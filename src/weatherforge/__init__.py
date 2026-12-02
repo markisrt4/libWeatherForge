@@ -1,6 +1,5 @@
 """Public types for normalized weather forecasts."""
 
-from weatherforge.forecast import WeatherProviderIf
 from weatherforge.models import (
     CurrentWeather,
     DailyForecast,
@@ -10,6 +9,7 @@ from weatherforge.models import (
     WeatherSource,
     WeatherState,
 )
+from weatherforge.weather_provider_if import WeatherProviderIf
 
 __all__ = [
     "CurrentWeather",

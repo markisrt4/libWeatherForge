@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 
@@ -20,7 +21,6 @@ from weatherforge._units import (
     millimeters_to_meters,
     percent_to_ratio,
 )
-from weatherforge.forecast import WeatherProviderIf
 from weatherforge.models import (
     CurrentWeather,
     DailyForecast,
@@ -30,6 +30,7 @@ from weatherforge.models import (
     WeatherSource,
     WeatherState,
 )
+from weatherforge.weather_provider_if import WeatherProviderIf
 
 
 class OpenMeteoWeatherProvider(WeatherProviderIf):
@@ -41,11 +42,13 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         timeout_seconds: float = 10.0,
         session: requests.Session | None = None,
         clock: Callable[[], float] = time.time,
+        utc_timestamps: bool = False,
     ) -> None:
         self._timeout_seconds = timeout_seconds
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
         self._clock = clock
+        self._utc_timestamps = utc_timestamps
 
     def close(self) -> None:
         """Close the HTTP session created by this provider."""
@@ -70,6 +73,12 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
             key in forecast for key in ("current", "hourly", "daily")
         ):
             raise ValueError("Open-Meteo returned incomplete forecast data")
+        zone = None
+        if self._utc_timestamps:
+            try:
+                zone = ZoneInfo(forecast["timezone"])
+            except (KeyError, TypeError, ZoneInfoNotFoundError) as error:
+                raise ValueError("Open-Meteo returned no usable forecast time zone") from error
         return WeatherState(
             latitude=location.latitude,
             longitude=location.longitude,
@@ -78,8 +87,8 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
             source=WeatherSource("open_meteo", "Open-Meteo"),
             fetched_at=self._clock(),
             current=self._current_weather(forecast["current"]),
-            hourly=self._hourly_forecast(forecast["hourly"]),
-            daily=self._daily_forecast(forecast["daily"]),
+            hourly=self._hourly_forecast(forecast["hourly"], zone),
+            daily=self._daily_forecast(forecast["daily"], zone),
         )
 
     @staticmethod
@@ -124,13 +133,18 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         )
 
     @classmethod
-    def _hourly_forecast(cls, data: dict[str, Any]) -> tuple[HourlyForecast, ...]:
+    def _hourly_forecast(
+        cls, data: dict[str, Any], zone: ZoneInfo | None = None
+    ) -> tuple[HourlyForecast, ...]:
         times = data.get("time", [])
         result = []
         for index, timestamp in enumerate(times):
+            at = cls._parse_time(timestamp, zone)
+            if zone is not None and result and at <= result[-1].timestamp:
+                at = cls._parse_time(timestamp, zone, fold=1)
             result.append(
                 HourlyForecast(
-                    timestamp=datetime.fromisoformat(timestamp),
+                    timestamp=at,
                     temperature_k=celsius_to_kelvin(cls._at(data, "temperature_2m", index)),
                     apparent_temperature_k=celsius_to_kelvin(
                         cls._at(data, "apparent_temperature", index)
@@ -149,7 +163,9 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         return tuple(result)
 
     @classmethod
-    def _daily_forecast(cls, data: dict[str, Any]) -> tuple[DailyForecast, ...]:
+    def _daily_forecast(
+        cls, data: dict[str, Any], zone: ZoneInfo | None = None
+    ) -> tuple[DailyForecast, ...]:
         result = []
         for index, day in enumerate(data.get("time", [])):
             sunrise = cls._at(data, "sunrise", index)
@@ -162,8 +178,8 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
                         cls._at(data, "temperature_2m_max", index)
                     ),
                     temperature_low_k=celsius_to_kelvin(cls._at(data, "temperature_2m_min", index)),
-                    sunrise=datetime.fromisoformat(sunrise) if sunrise else None,
-                    sunset=datetime.fromisoformat(sunset) if sunset else None,
+                    sunrise=cls._parse_time(sunrise, zone) if sunrise else None,
+                    sunset=cls._parse_time(sunset, zone) if sunset else None,
                     precipitation_probability=percent_to_ratio(
                         cls._at(data, "precipitation_probability_max", index)
                     ),
@@ -173,6 +189,15 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
                 )
             )
         return tuple(result)
+
+    @staticmethod
+    def _parse_time(value: str, zone: ZoneInfo | None, *, fold: int = 0) -> datetime:
+        at = datetime.fromisoformat(value)
+        if zone is None:
+            return at
+        if at.utcoffset() is None:
+            at = at.replace(tzinfo=zone, fold=fold)
+        return at.astimezone(UTC)
 
     @staticmethod
     def _at(data: dict[str, Any], key: str, index: int) -> Any:

@@ -4,6 +4,10 @@ language = "python"
 profile = "library"
 
 [documentation]
+interface_contracts = true
+doxygen_generate = true
+doxygen_version = "1.15.0"
+doxygen_config = "Doxyfile"
 markdown_links = true
 mermaid_legends = true
 mermaid_legend_class = "forge-diagram-legend"

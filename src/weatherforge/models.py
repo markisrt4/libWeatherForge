@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from enum import Enum
+from enum import Enum, StrEnum
 
 
 class WeatherCondition(Enum):
@@ -91,3 +91,59 @@ class WeatherState:
     current: CurrentWeather
     hourly: tuple[HourlyForecast, ...] = ()
     daily: tuple[DailyForecast, ...] = ()
+
+
+@dataclass(frozen=True)
+class WeatherCity:
+    name: str
+    latitude: float
+    longitude: float
+
+
+@dataclass(frozen=True)
+class CityWeatherHours:
+    city: WeatherCity
+    times: tuple[int, ...]
+    temperature_c: tuple[float | None, ...]
+    wind_kmh: tuple[float | None, ...]
+    precipitation_mm: tuple[float | None, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TimedLocation:
+    """Coordinates in decimal degrees and an offset-aware forecast time."""
+
+    latitude: float
+    longitude: float
+    time: datetime
+
+    def __post_init__(self) -> None:
+        if not -90 <= self.latitude <= 90 or not -180 <= self.longitude <= 180:
+            raise ValueError("Forecast coordinates are out of range")
+        if self.time.utcoffset() is None:
+            raise ValueError("Forecast time must include a UTC offset")
+
+
+@dataclass(frozen=True, slots=True)
+class TimedForecast:
+    """The closest available hourly forecast for a requested location and time."""
+
+    location: TimedLocation
+    valid_at: datetime
+    temperature_c: float | None
+    rain_probability_percent: float | None
+    wind_kmh: float | None
+    condition: WeatherCondition
+
+
+class MoonPhase(StrEnum):
+    """Names of the eight conventional lunar phases."""
+
+    NEW_MOON = "new_moon"
+    WAXING_CRESCENT = "waxing_crescent"
+    FIRST_QUARTER = "first_quarter"
+    WAXING_GIBBOUS = "waxing_gibbous"
+    FULL_MOON = "full_moon"
+    WANING_GIBBOUS = "waning_gibbous"
+    LAST_QUARTER = "last_quarter"
+    WANING_CRESCENT = "waning_crescent"

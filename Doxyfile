@@ -1,0 +1,19 @@
+PROJECT_NAME           = "libWeatherForge"
+PROJECT_BRIEF          = "Weather forecasts, radar tiles, alerts, and lunar phases"
+OUTPUT_DIRECTORY       = build/doxygen
+INPUT                  = README.md component_test/README.md docs src/weatherforge
+FILE_PATTERNS          = *.md *.py
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE  = README.md
+EXCLUDE_PATTERNS       = */__pycache__/*
+
+OPTIMIZE_OUTPUT_JAVA   = YES
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+EXTRACT_ALL            = YES
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
