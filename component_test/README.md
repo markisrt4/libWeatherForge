@@ -23,14 +23,22 @@ python component_test/weatherforge_tui.py
 The interactive view uses Python's standard-library `curses` module, like
 OpenRoadCode's terminal demos. Use **Up/Down** to select a probe, **Enter**
 to run it, **A** to run all, and **O** for the offline probes. Use
-**Page Up/Page Down** to scroll the selected probe's output and **Q** to
-quit. The dashboard shows each probe's status while it runs and keeps its
-full output under `logs/` in the artifact directory. Use `--plain` for
+**Page Up/Page Down** to scroll the selected probe's output, **P** to open
+its PNG in the system image viewer, and **Q** to quit. On terminals at least
+72 columns wide, the probe list is on the left and output is on the right.
+The footer shows the location, GDAL availability, and the selected
+artifact path. Full logs are saved under `logs/` in the artifact directory.
+Use `--plain` for
 the numbered menu on terminals without curses.
 
 PNGs, caches, and the API startup log stay under
 `build/component-probes/` by default. Use `--output-dir` to select another
 directory.
+
+Probes 7–9 require the system `gdalinfo`, `gdal_translate`, and `gdalwarp`
+commands, and `gdalinfo --formats` must list GRIB. The wheel's `radar` extra
+installs Pillow. Install GDAL separately, for example with `gdal-bin` on
+Debian or Ubuntu. RainViewer (probe 6) uses Pillow and saves `rainviewer.png`.
 
 `--run all` runs the same probes without the menu and returns a nonzero status
 on failure. `--run offline` runs the moon and local REST socket probes without

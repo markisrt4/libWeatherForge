@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -9,12 +10,31 @@ import sys
 import time
 from collections import deque
 from collections.abc import Callable
+from functools import lru_cache
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
 OFFLINE_PROBES = (9, 10)
+GDAL_PROBES = {6, 7, 8}
+PNG_ARTIFACTS = {5: "rainviewer.png", 6: "hrrr.png", 7: "temperature.png", 8: "wind.png"}
+
+
+@lru_cache(maxsize=1)
+def gdal_problem() -> str | None:
+    missing = [tool for tool in ("gdalinfo", "gdal_translate", "gdalwarp") if not shutil.which(tool)]
+    if missing:
+        return "Missing GDAL commands: " + ", ".join(missing)
+    try:
+        formats = subprocess.run(
+            ["gdalinfo", "--formats"], capture_output=True, text=True, timeout=5, check=True
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return "Could not check GDAL's formats"
+    if not any(line.lstrip().startswith("GRIB ") for line in formats.splitlines()):
+        return "Installed GDAL has no GRIB support"
+    return None
 
 
 def probe(name: str, *arguments: str) -> bool:
@@ -91,12 +111,20 @@ def _curses_dashboard(
         scroll = 0
         pending: deque[int] = deque()
         active: tuple[int, subprocess.Popen[bytes]] | None = None
+        viewer: subprocess.Popen[bytes] | None = None
+        notice = ""
 
-        def draw(row: int, column: int, text: str, attributes: int = 0) -> None:
+        def draw(
+            row: int, column: int, text: str, attributes: int = 0, limit: int | None = None
+        ) -> None:
             height, width = screen.getmaxyx()
             if 0 <= row < height and 0 <= column < width - 1:
                 try:
-                    screen.addnstr(row, column, text, width - column - 1, attributes)
+                    available = width - column - 1
+                    screen.addnstr(
+                        row, column, text,
+                        available if limit is None else min(available, limit), attributes,
+                    )
                 except curses.error:
                     pass
 
@@ -115,7 +143,7 @@ def _curses_dashboard(
                     start_new_session=True,
                 )
 
-        def show_output(top: int, height: int) -> None:
+        def show_output(top: int, column: int, height: int) -> None:
             try:
                 with log_path(selected).open("rb") as stream:
                     stream.seek(max(0, stream.seek(0, os.SEEK_END) - 64 * 1024))
@@ -124,11 +152,15 @@ def _curses_dashboard(
                 lines = ["Run this probe to view its output."]
             start_line = max(0, len(lines) - height - scroll)
             for row, line in enumerate(lines[start_line:start_line + height], top):
-                draw(row, 1, "".join(char if char.isprintable() else " " for char in line))
+                draw(row, column, "".join(char if char.isprintable() else " " for char in line))
 
         try:
             while True:
                 completed = None
+                if viewer is not None and viewer.poll() is not None:
+                    if viewer.returncode:
+                        notice = "Image viewer could not open the PNG. Use the displayed path."
+                    viewer = None
                 if active is not None:
                     index, process = active
                     if process.poll() is not None:
@@ -149,20 +181,39 @@ def _curses_dashboard(
                         active = index, start(index)
 
                 screen.erase()
-                height, _ = screen.getmaxyx()
+                height, width = screen.getmaxyx()
                 draw(0, 1, "WeatherForge component tests", curses.A_BOLD)
-                draw(1, 1, f"Location {latitude}, {longitude}   Artifacts {output}", curses.A_DIM)
-                visible = min(len(labels), max(1, (height - 7) // 2))
+                split = width >= 72
+                sidebar = min(45, width // 2) if split else width - 1
+                footer = max(4, height - 6)
+                visible = min(len(labels), max(1, footer - 3 if split else (footer - 4) // 2))
                 first = min(max(0, selected - visible + 1), len(labels) - visible)
+                draw(2, 1, "Probes", curses.A_BOLD)
                 for row, index in enumerate(range(first, first + visible), 3):
                     highlight = curses.A_REVERSE if selected == index else 0
-                    draw(row, 1, f"{index + 1:2}  {labels[index]}", highlight)
-                    draw(row, 43, status[index], highlight | colors.get(status[index], 0))
-                top = visible + 3
-                draw(top, 1, f"Output  {labels[selected]}  [{status[selected]}]", curses.A_BOLD)
-                show_output(top + 1, max(0, height - top - 3))
+                    state_column = max(14, sidebar - 8)
+                    draw(row, 1, f"{index + 1:2}  {labels[index]}", highlight, state_column - 2)
+                    draw(row, state_column, status[index], highlight | colors.get(status[index], 0))
+                top, column = (2, sidebar + 2) if split else (visible + 3, 1)
+                if split:
+                    for row in range(2, footer):
+                        draw(row, sidebar, "|", curses.A_DIM)
+                draw(top, column, f"Output  {labels[selected]}", curses.A_BOLD)
+                output_height = max(0, footer - top - 1)
+                show_output(top + 1, column, output_height)
+                draw(footer, 1, "-" * max(0, width - 2), curses.A_DIM)
+                requirement = gdal_problem() or "GDAL with GRIB available"
+                draw(footer + 1, 1, f"Location {latitude}, {longitude} | {requirement}")
+                artifact = output / PNG_ARTIFACTS[selected] if selected in PNG_ARTIFACTS else None
+                if artifact is not None:
+                    draw(footer + 2, 1, f"PNG  {artifact}" + (
+                        "" if artifact.is_file() else " (not generated yet)"
+                    ))
+                else:
+                    draw(footer + 2, 1, f"Log  {log_path(selected)}")
+                draw(footer + 3, 1, notice or "Probes 7–9 require system GDAL with GRIB support.")
                 draw(height - 2, 1, "Up/Down Select | Enter Run | A All | O Offline", curses.A_BOLD)
-                draw(height - 1, 1, "PgUp/PgDn Scroll output | Q Quit")
+                draw(height - 1, 1, "PgUp/PgDn Scroll output | P Open PNG | Q Quit")
                 screen.refresh()
 
                 key = screen.getch()
@@ -171,9 +222,25 @@ def _curses_dashboard(
                 if key in (curses.KEY_UP, curses.KEY_DOWN):
                     selected = (selected + (-1 if key == curses.KEY_UP else 1)) % len(labels)
                     scroll = 0
+                    notice = ""
                 elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
-                    delta = max(1, height - top - 3)
+                    delta = max(1, output_height)
                     scroll = max(0, scroll + (delta if key == curses.KEY_PPAGE else -delta))
+                elif key in (ord("p"), ord("P")):
+                    opener = shutil.which("termux-open") or shutil.which("xdg-open")
+                    if artifact is None or not artifact.is_file():
+                        notice = "No PNG is available for the selected probe."
+                    elif not opener:
+                        notice = "No image opener found. Open the PNG path shown below."
+                    elif viewer is None:
+                        try:
+                            viewer = subprocess.Popen(
+                                [opener, str(artifact)], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            )
+                            notice = "Opening the PNG in your system viewer."
+                        except OSError as error:
+                            notice = f"Could not start image viewer: {error}"
                 elif active is None and not pending:
                     if key in (10, 13, curses.KEY_ENTER):
                         status[selected] = "RUNNING"
@@ -264,7 +331,12 @@ def main() -> int:
             if batch and index == 1 and not ready:
                 status[index] = "SKIP (point forecast failed)"
             else:
-                status[index] = "PASS" if execute() else "FAIL"
+                problem = gdal_problem() if index in GDAL_PROBES else None
+                if problem:
+                    print(problem, flush=True)
+                    status[index] = "FAIL"
+                else:
+                    status[index] = "PASS" if execute() else "FAIL"
             print(status[index], flush=True)
         print("\nResults", flush=True)
         for index in indices:
