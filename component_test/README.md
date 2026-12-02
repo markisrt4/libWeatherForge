@@ -36,9 +36,11 @@ PNGs, caches, and the API startup log stay under
 directory.
 
 Probes 7–9 require the system `gdalinfo`, `gdal_translate`, and `gdalwarp`
-commands, and `gdalinfo --formats` must list GRIB. The wheel's `radar` extra
-installs Pillow. Install GDAL separately, for example with `gdal-bin` on
-Debian or Ubuntu. RainViewer (probe 6) uses Pillow and saves `rainviewer.png`.
+commands, and `gdalinfo --formats` must list GRIB. Run
+`bash scripts/install-system-deps.sh` on Debian, Ubuntu, or Termux, then
+`bash scripts/install-system-deps.sh --check` to verify the tools. The wheel's
+`radar` extra installs Pillow. RainViewer (probe 6) uses Pillow and saves
+`rainviewer.png`.
 
 `--run all` runs the same probes without the menu and returns a nonzero status
 on failure. `--run offline` runs the moon and local REST socket probes without

@@ -3,6 +3,9 @@
 Install the `api` extra for FastAPI and Uvicorn. Add `moon` for lunar
 calculations and `radar` for PNG rendering. HRRR rendering also needs
 `gdalinfo`, `gdal_translate`, and `gdalwarp` with GRIB support.
+Run `bash scripts/install-system-deps.sh` from the repository root to install
+those tools on Debian, Ubuntu, or Termux. Use `--check` to verify the tools
+without installing packages.
 
 ```sh
 python -m pip install '.[api,moon,radar]'

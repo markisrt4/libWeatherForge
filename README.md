@@ -80,3 +80,15 @@ The `dev` and `quality` extras contain development tools.
 Install the `radar` extra for Pillow-based tile rendering. HRRR rendering
 also requires system GDAL with GRIB support and the commands `gdalinfo`,
 `gdal_translate`, and `gdalwarp` on PATH.
+
+From the repository root, install or check the native tools:
+
+```sh
+bash scripts/install-system-deps.sh
+bash scripts/install-system-deps.sh --check
+```
+
+The installer uses `apt-get` for `gdal-bin` on Debian and Ubuntu, with
+`sudo` when needed, or `pkg` for `gdal` on Termux. On other Linux
+distributions, install GDAL with your system package manager and run
+`--check`. The Python wheel keeps GDAL separate from its `radar` extra.
