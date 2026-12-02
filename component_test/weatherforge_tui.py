@@ -2,16 +2,19 @@
 
 import argparse
 import os
+import signal
 import socket
 import subprocess
 import sys
 import time
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
+OFFLINE_PROBES = (9, 10)
 
 
 def probe(name: str, *arguments: str) -> bool:
@@ -62,12 +65,152 @@ def api_probe(output: Path) -> bool:
                     server.wait()
 
 
+def _curses_dashboard(
+    labels: list[str], output: Path, latitude: str, longitude: str
+) -> None:
+    import curses
+
+    logs = output / "logs"
+    logs.mkdir(exist_ok=True)
+
+    def dashboard(screen: curses.window) -> None:
+        screen.keypad(True)
+        screen.timeout(100)
+        if curses.has_colors():
+            curses.start_color()
+            curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
+            curses.init_pair(2, curses.COLOR_RED, curses.COLOR_BLACK)
+            curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK)
+        colors = {
+            "PASS": curses.color_pair(1),
+            "FAIL": curses.color_pair(2),
+            "RUNNING": curses.color_pair(3),
+        } if curses.has_colors() else {}
+        status = ["READY"] * len(labels)
+        selected = 0
+        scroll = 0
+        pending: deque[int] = deque()
+        active: tuple[int, subprocess.Popen[bytes]] | None = None
+
+        def draw(row: int, column: int, text: str, attributes: int = 0) -> None:
+            height, width = screen.getmaxyx()
+            if 0 <= row < height and 0 <= column < width - 1:
+                try:
+                    screen.addnstr(row, column, text, width - column - 1, attributes)
+                except curses.error:
+                    pass
+
+        def log_path(index: int) -> Path:
+            return logs / f"probe-{index + 1:02}.log"
+
+        def start(index: int) -> subprocess.Popen[bytes]:
+            with log_path(index).open("wb") as stream:
+                return subprocess.Popen(
+                    [
+                        sys.executable, "-u", str(Path(__file__).resolve()),
+                        "--probe", str(index + 1), "--location", latitude, longitude,
+                        "--output-dir", str(output),
+                    ],
+                    stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+
+        def show_output(top: int, height: int) -> None:
+            try:
+                with log_path(selected).open("rb") as stream:
+                    stream.seek(max(0, stream.seek(0, os.SEEK_END) - 64 * 1024))
+                    lines = stream.read().decode(errors="replace").splitlines()
+            except FileNotFoundError:
+                lines = ["Run this probe to view its output."]
+            start_line = max(0, len(lines) - height - scroll)
+            for row, line in enumerate(lines[start_line:start_line + height], top):
+                draw(row, 1, "".join(char if char.isprintable() else " " for char in line))
+
+        try:
+            while True:
+                completed = None
+                if active is not None:
+                    index, process = active
+                    if process.poll() is not None:
+                        status[index] = "PASS" if process.returncode == 0 else "FAIL"
+                        completed = index
+                        active = None
+                if active is None and pending:
+                    next_index = pending.popleft()
+                    if completed == selected:
+                        selected = next_index
+                        scroll = 0
+                    index = next_index
+                    if index == 1 and status[0] == "FAIL":
+                        status[index] = "SKIP"
+                        log_path(index).write_text("Point forecast failed.\n", encoding="utf-8")
+                    else:
+                        status[index] = "RUNNING"
+                        active = index, start(index)
+
+                screen.erase()
+                height, _ = screen.getmaxyx()
+                draw(0, 1, "WeatherForge component tests", curses.A_BOLD)
+                draw(1, 1, f"Location {latitude}, {longitude}   Artifacts {output}", curses.A_DIM)
+                visible = min(len(labels), max(1, (height - 7) // 2))
+                first = min(max(0, selected - visible + 1), len(labels) - visible)
+                for row, index in enumerate(range(first, first + visible), 3):
+                    highlight = curses.A_REVERSE if selected == index else 0
+                    draw(row, 1, f"{index + 1:2}  {labels[index]}", highlight)
+                    draw(row, 43, status[index], highlight | colors.get(status[index], 0))
+                top = visible + 3
+                draw(top, 1, f"Output  {labels[selected]}  [{status[selected]}]", curses.A_BOLD)
+                show_output(top + 1, max(0, height - top - 3))
+                draw(height - 2, 1, "Up/Down Select | Enter Run | A All | O Offline", curses.A_BOLD)
+                draw(height - 1, 1, "PgUp/PgDn Scroll output | Q Quit")
+                screen.refresh()
+
+                key = screen.getch()
+                if key in (ord("q"), ord("Q"), 27):
+                    return
+                if key in (curses.KEY_UP, curses.KEY_DOWN):
+                    selected = (selected + (-1 if key == curses.KEY_UP else 1)) % len(labels)
+                    scroll = 0
+                elif key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
+                    delta = max(1, height - top - 3)
+                    scroll = max(0, scroll + (delta if key == curses.KEY_PPAGE else -delta))
+                elif active is None and not pending:
+                    if key in (10, 13, curses.KEY_ENTER):
+                        status[selected] = "RUNNING"
+                        active = selected, start(selected)
+                        scroll = 0
+                    elif key in (ord("a"), ord("A"), ord("o"), ord("O")):
+                        pending.extend(OFFLINE_PROBES if chr(key).lower() == "o" else range(len(labels)))
+                        for index in pending:
+                            status[index] = "QUEUED"
+                        selected = pending[0]
+                        scroll = 0
+        finally:
+            if active is not None:
+                _, process = active
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                    process.wait(timeout=5)
+                except ProcessLookupError:
+                    process.wait()
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+
+    try:
+        curses.wrapper(dashboard)
+    except curses.error as error:
+        raise RuntimeError("Unable to initialize the curses dashboard") from error
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--location", nargs=2, default=("42.33", "-83.05"),
                         metavar=("LATITUDE", "LONGITUDE"))
     parser.add_argument("--output-dir", type=Path, default=Path("build/component-probes"))
     parser.add_argument("--run", choices=("all", "offline"), help="Run without the menu")
+    parser.add_argument("--plain", action="store_true", help="Use the line-based menu")
+    parser.add_argument("--probe", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     output = args.output_dir.resolve()
@@ -129,10 +272,26 @@ def main() -> int:
         print(f"\nArtifacts and caches: {output}", flush=True)
         return int(any(status[index] == "FAIL" for index in indices))
 
+    if args.probe is not None:
+        if not 1 <= args.probe <= len(checks):
+            parser.error("Probe number is out of range")
+        return run((args.probe - 1,))
     if args.run == "offline":
-        return run((9, 10))
+        return run(OFFLINE_PROBES)
     if args.run == "all":
         return run(range(len(checks)), batch=True)
+
+    if (
+        not args.plain
+        and sys.stdin.isatty()
+        and sys.stdout.isatty()
+        and os.environ.get("TERM") not in (None, "", "dumb")
+    ):
+        try:
+            _curses_dashboard([label for label, _ in checks], output, lat, lon)
+            return 0
+        except (ImportError, RuntimeError) as error:
+            print(f"Curses unavailable ({error}). Using the plain menu.")
 
     while True:
         print("\nWeatherForge component tests")

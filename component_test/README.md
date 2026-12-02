@@ -20,9 +20,15 @@ python -m pip check
 python component_test/weatherforge_tui.py
 ```
 
-Select a probe by number or run
-all probes with **A**. The dashboard shows each probe's output and summarizes
-pass, fail, and skip results. PNGs, caches, and the API startup log stay under
+The interactive view uses Python's standard-library `curses` module, like
+OpenRoadCode's terminal demos. Use **Up/Down** to select a probe, **Enter**
+to run it, **A** to run all, and **O** for the offline probes. Use
+**Page Up/Page Down** to scroll the selected probe's output and **Q** to
+quit. The dashboard shows each probe's status while it runs and keeps its
+full output under `logs/` in the artifact directory. Use `--plain` for
+the numbered menu on terminals without curses.
+
+PNGs, caches, and the API startup log stay under
 `build/component-probes/` by default. Use `--output-dir` to select another
 directory.
 
