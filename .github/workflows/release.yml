@@ -1,0 +1,96 @@
+name: Publish release
+run-name: Publish libWeatherForge ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+      notes:
+        description: Markdown release notes
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      revision: ${{ steps.package.outputs.revision }}
+    steps:
+      - name: Validate release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Build and smoke-test distributions
+        id: package
+        env:
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          python -c 'import sys, tomllib; assert tomllib.load(open("pyproject.toml", "rb"))["project"]["version"] == sys.argv[1]' "$version"
+          python -m pip install build
+          python -m build
+          wheel="dist/libweatherforge-$version-py3-none-any.whl"
+          sdist="dist/libweatherforge-$version.tar.gz"
+          test -s "$wheel" && test -s "$sdist"
+          python -m pip install "$wheel[api,moon,radar]"
+          python -m pip check
+          python component_test/weatherforge_tui.py --run offline
+          (cd dist && sha256sum "libweatherforge-$version-py3-none-any.whl" "libweatherforge-$version.tar.gz" > SHA256SUMS)
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: distributions
+          path: dist
+      - name: Publish checked assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          NOTES: ${{ inputs.notes }}
+          REVISION: ${{ needs.build.outputs.revision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$REVISION"
+          (cd dist && sha256sum -c SHA256SUMS)
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" \
+            "dist/libweatherforge-$version-py3-none-any.whl" \
+            "dist/libweatherforge-$version.tar.gz" \
+            dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "libWeatherForge $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
