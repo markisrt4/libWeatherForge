@@ -58,16 +58,16 @@ class NwsWeatherAlertProvider(WeatherAlertProviderIf):
         payload = response.json()
         features = payload.get("features") if isinstance(payload, dict) else None
         if not isinstance(features, list):
-            raise ValueError("NWS returned incomplete alert data")
+            raise ValueError("NWS returned incomplete alert data")  # noqa: TRY004 — Invalid upstream data
         return tuple(self._alert(feature) for feature in features)
 
     @classmethod
     def _alert(cls, feature: object) -> WeatherAlert:
         if not isinstance(feature, dict):
-            raise ValueError("NWS alert feature is invalid")
+            raise ValueError("NWS alert feature is invalid")  # noqa: TRY004 — Invalid upstream data
         p: Any = feature.get("properties")
         if not isinstance(p, dict):
-            raise ValueError("NWS alert is missing properties")
+            raise ValueError("NWS alert is missing properties")  # noqa: TRY004 — Invalid upstream data
         identifier = feature.get("id") or p.get("id")
         if not isinstance(identifier, str) or not identifier:
             raise ValueError("NWS alert is missing an id")
@@ -107,7 +107,7 @@ class NwsWeatherAlertProvider(WeatherAlertProviderIf):
     def _datetime(v: object, field: str) -> datetime:
         if not isinstance(v, str) or not v:
             raise ValueError(f"NWS alert is missing {field}")
-        x = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        x = datetime.fromisoformat(v)
         if x.tzinfo is None:
             raise ValueError(f"NWS alert {field} must include a timezone")
         return x

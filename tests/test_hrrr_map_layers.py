@@ -9,6 +9,7 @@ from unittest.mock import Mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
 from weatherforge.providers.hrrr_map_layer import HrrrMapLayerProvider, field_range
 
 Image = pytest.importorskip("PIL.Image")

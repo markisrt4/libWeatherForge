@@ -10,12 +10,11 @@ from typing import cast
 
 import requests
 
-from weatherforge.models import (
-    TimedForecast as TimedForecast,
-    TimedLocation as TimedLocation,
-)
+from weatherforge.models import TimedForecast, TimedLocation
 from weatherforge.providers.open_meteo import OpenMeteoWeatherProvider
 from weatherforge.timed_forecast_provider_if import TimedForecastProviderIf
+
+__all__ = ["TimedForecast", "TimedForecastProvider", "TimedLocation"]
 
 
 class TimedForecastProvider(TimedForecastProviderIf):
@@ -61,7 +60,7 @@ class TimedForecastProvider(TimedForecastProviderIf):
         forecasts = payload if isinstance(payload, list) else [payload]
         if len(forecasts) != len(locations):
             raise ValueError("Timed forecast returned an unexpected number of locations")
-        results = []
+        results: list[TimedForecast | None] = []
         for location, forecast in zip(locations, forecasts, strict=True):
             hourly: Mapping[str, Sequence[object]] = forecast.get("hourly", {})
             times = cast(Sequence[float], hourly.get("time", ()))

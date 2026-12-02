@@ -40,12 +40,10 @@ def main() -> None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(png)
         print("Layer:", args.kind)
-        print(
-            "Forecast valid UTC:", datetime.fromtimestamp(frame.timestamp, UTC).isoformat()
-        )
+        print("Forecast valid UTC:", datetime.fromtimestamp(frame.timestamp, UTC).isoformat())
         print(f"Diagnostic tile: {z}/{x}/{y}")
         print("Saved:", output)
-    except Exception as error:
+    except (OSError, RuntimeError, ValueError) as error:
         parser.exit(1, f"HRRR map layer probe failed: {error}\n")
     finally:
         provider.close()

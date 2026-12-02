@@ -7,6 +7,7 @@ import argparse
 from datetime import UTC, datetime
 from time import time
 
+import requests
 from _measurements import measurement
 
 from weatherforge.city import CityWeatherProvider, city_value
@@ -44,7 +45,7 @@ def main() -> int:
             print("Selected hour or window is missing data")
             return 1
         return 0
-    except Exception as error:
+    except (requests.RequestException, ValueError) as error:
         print(f"City weather probe failed: {error}")
         return 1
     finally:

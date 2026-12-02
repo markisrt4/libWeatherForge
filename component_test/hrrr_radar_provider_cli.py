@@ -24,9 +24,7 @@ def main() -> None:
     )
     parser.add_argument("--output", type=Path, help="Render the selected tile to a PNG")
     parser.add_argument("--verify-cache", action="store_true")
-    parser.add_argument(
-        "--location", nargs=2, type=float, metavar=("LATITUDE", "LONGITUDE")
-    )
+    parser.add_argument("--location", nargs=2, type=float, metavar=("LATITUDE", "LONGITUDE"))
     parser.add_argument(
         "--cache", type=Path, default=Path.home() / ".cache" / "weatherforge" / "hrrr"
     )
@@ -39,9 +37,7 @@ def main() -> None:
     finally:
         provider.close()
     for frame in frames:
-        print(
-            f"Forecast valid UTC: {datetime.fromtimestamp(frame.timestamp, UTC).isoformat()}"
-        )
+        print(f"Forecast valid UTC: {datetime.fromtimestamp(frame.timestamp, UTC).isoformat()}")
     frame = frames[args.frame - 1]
     print(f"Selected model field: {frame.tile_url.split('?')[0]}")
     if args.output is None:

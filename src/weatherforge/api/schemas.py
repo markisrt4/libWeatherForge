@@ -32,7 +32,8 @@ def _iso_instant(value: object) -> datetime:
     if isinstance(value, datetime):
         return value
     if not isinstance(value, str):
-        raise ValueError("Expected an ISO 8601 timestamp with a UTC offset")
+        # Pydantic turns ValueError, rather than TypeError, into an input error.
+        raise ValueError("Expected an ISO 8601 timestamp with a UTC offset")  # noqa: TRY004
     return datetime.fromisoformat(value)
 
 

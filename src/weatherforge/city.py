@@ -11,11 +11,10 @@ from typing import cast
 import requests
 
 from weatherforge.city_weather_provider_if import CityWeatherProviderIf
-from weatherforge.models import (
-    CityWeatherHours as CityWeatherHours,
-    WeatherCity as WeatherCity,
-)
+from weatherforge.models import CityWeatherHours, WeatherCity
 from weatherforge.providers.open_meteo import OpenMeteoWeatherProvider
+
+__all__ = ["CityWeatherHours", "CityWeatherProvider", "WeatherCity", "city_value"]
 
 
 def city_value(

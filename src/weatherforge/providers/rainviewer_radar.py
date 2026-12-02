@@ -43,7 +43,7 @@ class RainViewerRadarProvider(RadarProviderIf):
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("RainViewer returned invalid radar metadata")
+            raise ValueError("RainViewer returned invalid radar metadata")  # noqa: TRY004 — Invalid upstream data
 
         host = payload.get("host")
         radar = payload.get("radar")

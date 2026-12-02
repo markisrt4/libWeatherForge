@@ -5,7 +5,9 @@ from datetime import UTC, datetime, timedelta
 
 import astronomy
 
-from weatherforge.models import MoonPhase as MoonPhase
+from weatherforge.models import MoonPhase
+
+__all__ = ["MoonCycle", "MoonPhase", "MoonPhaseEvent", "moon_cycle"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +60,7 @@ def moon_cycle(at: datetime | None = None) -> MoonCycle:
     # Start just before the requested time so an event rounded up to a whole
     # second remains discoverable until that reported second has passed.
     quarter = astronomy.SearchMoonQuarter(instant.AddDays(-1 / 86400))
-    upcoming = []
+    upcoming: list[MoonPhaseEvent] = []
     while len(upcoming) < 4:
         utc: datetime = quarter.time.Utc().replace(tzinfo=UTC)
         event_at = (utc + timedelta(microseconds=500_000)).replace(microsecond=0)

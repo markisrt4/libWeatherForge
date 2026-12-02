@@ -1,3 +1,5 @@
 """Compatibility import for the point forecast provider contract."""
 
-from weatherforge.weather_provider_if import WeatherProviderIf as WeatherProviderIf
+from weatherforge.weather_provider_if import WeatherProviderIf
+
+__all__ = ["WeatherProviderIf"]

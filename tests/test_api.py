@@ -9,19 +9,19 @@ import requests
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from weatherforge.api import create_app  # noqa: E402
-from weatherforge.api.app import (  # noqa: E402
+from weatherforge.api import create_app
+from weatherforge.api.app import (
     alert_provider,
     city_provider,
     layer_provider,
     radar_provider,
     timed_provider,
 )
-from weatherforge.models import CityWeatherHours  # noqa: E402
-from weatherforge.radar_provider_if import RadarFrame  # noqa: E402
-from weatherforge.timed_forecast import TimedForecastProvider  # noqa: E402
+from weatherforge.models import CityWeatherHours
+from weatherforge.radar_provider_if import RadarFrame
+from weatherforge.timed_forecast import TimedForecastProvider
 
 AT = datetime(2026, 12, 2, 18, tzinfo=UTC)
 COORDINATES = {"latitude": 42.33, "longitude": -83.05}
@@ -81,7 +81,10 @@ def test_timed_forecasts_keep_order_and_return_per_item_unavailable(tmp_path):
         assert first["forecast"]["temperature_c"] == 0
         assert second["status"] == "unavailable" and second["forecast"] is None
         assert client.post("/v1/timed-forecasts", json=[]).status_code == 422
-        assert client.post("/v1/timed-forecasts", json=[{**COORDINATES, "at": 1234}]).status_code == 422
+        assert (
+            client.post("/v1/timed-forecasts", json=[{**COORDINATES, "at": 1234}]).status_code
+            == 422
+        )
         assert client.get("/v1/forecast", params={**COORDINATES, "latitude": 91}).status_code == 422
     session.get.assert_called_once()
 
@@ -101,7 +104,9 @@ def test_city_alerts_and_upstream_timeouts(tmp_path):
         assert result.status_code == 200, result.text
         assert result.json()["results"][0]["times"] == ["2026-12-02T18:00:00Z"]
         assert client.get("/v1/alerts", params=COORDINATES).json() == {
-            "provider_id": "nws", "coverage": "unknown", "alerts": []
+            "provider_id": "nws",
+            "coverage": "unknown",
+            "alerts": [],
         }
         alerts.active_alerts.side_effect = requests.Timeout("internal upstream URL")
         error = client.get("/v1/alerts", params=COORDINATES)
@@ -130,7 +135,9 @@ def test_radar_and_model_frames_use_registered_png_urls(tmp_path, monkeypatch):
         response = client.get(path)
         assert response.headers["content-type"] == "image/png"
         assert response.content == png
-        assert client.get(path, headers={"If-None-Match": response.headers["ETag"]}).status_code == 304
+        assert (
+            client.get(path, headers={"If-None-Match": response.headers["ETag"]}).status_code == 304
+        )
         assert client.get("/v1/tiles/unknown/1/0/0.png").status_code == 404
         assert client.get(payload["tile_url"].format(z=1, x=3, y=0)).status_code == 422
         wind = client.get("/v1/model-layers/wind/frame").json()

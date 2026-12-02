@@ -137,7 +137,7 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         cls, data: dict[str, Any], zone: ZoneInfo | None = None
     ) -> tuple[HourlyForecast, ...]:
         times = data.get("time", [])
-        result = []
+        result: list[HourlyForecast] = []
         for index, timestamp in enumerate(times):
             at = cls._parse_time(timestamp, zone)
             if zone is not None and result and at <= result[-1].timestamp:

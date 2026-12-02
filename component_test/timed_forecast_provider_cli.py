@@ -6,6 +6,7 @@
 import argparse
 from datetime import UTC, datetime, timedelta
 
+import requests
 from _measurements import measurement
 
 from weatherforge.models import TimedLocation
@@ -25,7 +26,7 @@ def main() -> None:
     try:
         requested_at = datetime.now(UTC) + timedelta(hours=args.hours)
         (forecast,) = provider.forecast((TimedLocation(*args.location, requested_at),))
-    except Exception as error:
+    except (requests.RequestException, ValueError) as error:
         parser.exit(1, f"Timed forecast probe failed: {error}\n")
     finally:
         provider.close()

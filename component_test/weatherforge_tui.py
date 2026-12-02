@@ -25,7 +25,9 @@ PNG_ARTIFACTS = {5: "rainviewer.png", 6: "hrrr.png", 7: "temperature.png", 8: "w
 
 @lru_cache(maxsize=1)
 def gdal_problem() -> str | None:
-    missing = [tool for tool in ("gdalinfo", "gdal_translate", "gdalwarp") if not shutil.which(tool)]
+    missing = [
+        tool for tool in ("gdalinfo", "gdal_translate", "gdalwarp") if not shutil.which(tool)
+    ]
     if missing:
         return "Missing GDAL commands: " + ", ".join(missing)
     try:
@@ -41,9 +43,12 @@ def gdal_problem() -> str | None:
 
 def probe(name: str, *arguments: str) -> bool:
     try:
-        return subprocess.run(
-            [sys.executable, str(HERE / name), *arguments], timeout=300, check=False
-        ).returncode == 0
+        return (
+            subprocess.run(
+                [sys.executable, str(HERE / name), *arguments], timeout=300, check=False
+            ).returncode
+            == 0
+        )
     except subprocess.TimeoutExpired:
         print("Probe timed out after five minutes.", flush=True)
         return False
@@ -56,8 +61,15 @@ def api_probe(output: Path) -> bool:
         address = f"http://127.0.0.1:{listener.getsockname()[1]}"
         fd = listener.fileno()
         server = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "weatherforge.api:create_app",
-             "--factory", "--fd", str(fd)],
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "weatherforge.api:create_app",
+                "--factory",
+                "--fd",
+                str(fd),
+            ],
             pass_fds=(fd,),
             env={**os.environ, "WEATHERFORGE_CACHE_DIR": str(output / "api-cache")},
             stdout=stream,
@@ -104,11 +116,15 @@ def _curses_dashboard(
             curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
             curses.init_pair(2, curses.COLOR_RED, curses.COLOR_BLACK)
             curses.init_pair(3, curses.COLOR_YELLOW, curses.COLOR_BLACK)
-        colors = {
-            "PASS": curses.color_pair(1),
-            "FAIL": curses.color_pair(2),
-            "RUNNING": curses.color_pair(3),
-        } if curses.has_colors() else {}
+        colors = (
+            {
+                "PASS": curses.color_pair(1),
+                "FAIL": curses.color_pair(2),
+                "RUNNING": curses.color_pair(3),
+            }
+            if curses.has_colors()
+            else {}
+        )
         status = ["READY"] * len(labels)
         selected = 0
         scroll = 0
@@ -126,8 +142,11 @@ def _curses_dashboard(
                 try:
                     available = width - column - 1
                     screen.addnstr(
-                        row, column, text,
-                        available if limit is None else min(available, limit), attributes,
+                        row,
+                        column,
+                        text,
+                        available if limit is None else min(available, limit),
+                        attributes,
                     )
                 except curses.error:
                     pass
@@ -139,11 +158,20 @@ def _curses_dashboard(
             with log_path(index).open("wb") as stream:
                 return subprocess.Popen(
                     [
-                        sys.executable, "-u", str(Path(__file__).resolve()),
-                        "--probe", str(index + 1), "--location", latitude, longitude,
-                        "--output-dir", str(output),
+                        sys.executable,
+                        "-u",
+                        str(Path(__file__).resolve()),
+                        "--probe",
+                        str(index + 1),
+                        "--location",
+                        latitude,
+                        longitude,
+                        "--output-dir",
+                        str(output),
                     ],
-                    stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    stdout=stream,
+                    stderr=subprocess.STDOUT,
                     start_new_session=True,
                     env={**os.environ, "WEATHERFORGE_TUI": "1"},
                 )
@@ -156,7 +184,7 @@ def _curses_dashboard(
             except FileNotFoundError:
                 lines = ["Run this probe to view its output."]
             start_line = max(0, len(lines) - height - scroll)
-            for row, line in enumerate(lines[start_line:start_line + height], top):
+            for row, line in enumerate(lines[start_line : start_line + height], top):
                 line = render_line(line, units)
                 draw(row, column, "".join(char if char.isprintable() else " " for char in line))
 
@@ -222,7 +250,9 @@ def _curses_dashboard(
                 if notice or selected in GDAL_PROBES:
                     draw(footer + 3, 1, notice or requirement)
                 draw(
-                    height - 2, 1, "Up/Down Select | Enter Run | A All | O Offline | U Units",
+                    height - 2,
+                    1,
+                    "Up/Down Select | Enter Run | A All | O Offline | U Units",
                     curses.A_BOLD,
                 )
                 draw(height - 1, 1, "PgUp/PgDn Scroll output | P Open PNG | Q Quit")
@@ -249,8 +279,10 @@ def _curses_dashboard(
                     elif viewer is None:
                         try:
                             viewer = subprocess.Popen(
-                                [opener, str(artifact)], stdin=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                [opener, str(artifact)],
+                                stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
                             )
                             notice = "Opening the PNG in your system viewer."
                         except OSError as error:
@@ -261,7 +293,9 @@ def _curses_dashboard(
                         active = selected, start(selected)
                         scroll = 0
                     elif key in (ord("a"), ord("A"), ord("o"), ord("O")):
-                        pending.extend(OFFLINE_PROBES if chr(key).lower() == "o" else range(len(labels)))
+                        pending.extend(
+                            OFFLINE_PROBES if chr(key).lower() == "o" else range(len(labels))
+                        )
                         for index in pending:
                             status[index] = "QUEUED"
                         selected = pending[0]
@@ -286,8 +320,9 @@ def _curses_dashboard(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--location", nargs=2, default=("42.33", "-83.05"),
-                        metavar=("LATITUDE", "LONGITUDE"))
+    parser.add_argument(
+        "--location", nargs=2, default=("42.33", "-83.05"), metavar=("LATITUDE", "LONGITUDE")
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("build/component-probes"))
     parser.add_argument("--run", choices=("all", "offline"), help="Run without the menu")
     parser.add_argument("--plain", action="store_true", help="Use the line-based menu")
@@ -314,34 +349,97 @@ def main() -> int:
         ("Point forecast", "Open-Meteo", point_forecast),
         ("Offline forecast", "Open-Meteo cache", offline_cache),
         ("City forecast", "Open-Meteo", lambda: probe("city_weather_provider_cli.py", *location)),
-        ("Timed forecast", "Open-Meteo", lambda: probe("timed_forecast_provider_cli.py", *location)),
-        ("Weather alerts", "National Weather Service", lambda: probe(
-            "nws_weather_alert_provider_cli.py", *point,
-        )),
-        ("Observed radar", "RainViewer", lambda: probe(
-            "rainviewer_radar_provider_cli.py", "--tile", "7", "34", "47", "--palette", "classic",
-            "--cache", str(output / "rainviewer-cache"), "--output", str(output / "rainviewer.png"),
-            "--verify-cache",
-        )),
-        ("Forecast radar", "NOAA HRRR", lambda: probe(
-            "hrrr_radar_provider_cli.py", *location, "--cache", str(output / "hrrr-cache"),
-            "--output", str(output / "hrrr.png"), "--verify-cache",
-        )),
-        ("Temperature map", "NOAA HRRR", lambda: probe(
-            "hrrr_map_layer_cli.py", "--kind", "temperature", *location,
-            "--cache", str(output / "hrrr-cache"), "--output", str(output / "temperature.png"),
-        )),
-        ("Wind map", "NOAA HRRR", lambda: probe(
-            "hrrr_map_layer_cli.py", "--kind", "wind", *location,
-            "--cache", str(output / "hrrr-cache"), "--output", str(output / "wind.png"),
-        )),
-        ("Moon phases", "Astronomy Engine", lambda: probe(
-            "moon_cycle_cli.py", "--at", "2024-04-08T18:21:00Z",
-        )),
+        (
+            "Timed forecast",
+            "Open-Meteo",
+            lambda: probe("timed_forecast_provider_cli.py", *location),
+        ),
+        (
+            "Weather alerts",
+            "National Weather Service",
+            lambda: probe(
+                "nws_weather_alert_provider_cli.py",
+                *point,
+            ),
+        ),
+        (
+            "Observed radar",
+            "RainViewer",
+            lambda: probe(
+                "rainviewer_radar_provider_cli.py",
+                "--tile",
+                "7",
+                "34",
+                "47",
+                "--palette",
+                "classic",
+                "--cache",
+                str(output / "rainviewer-cache"),
+                "--output",
+                str(output / "rainviewer.png"),
+                "--verify-cache",
+            ),
+        ),
+        (
+            "Forecast radar",
+            "NOAA HRRR",
+            lambda: probe(
+                "hrrr_radar_provider_cli.py",
+                *location,
+                "--cache",
+                str(output / "hrrr-cache"),
+                "--output",
+                str(output / "hrrr.png"),
+                "--verify-cache",
+            ),
+        ),
+        (
+            "Temperature map",
+            "NOAA HRRR",
+            lambda: probe(
+                "hrrr_map_layer_cli.py",
+                "--kind",
+                "temperature",
+                *location,
+                "--cache",
+                str(output / "hrrr-cache"),
+                "--output",
+                str(output / "temperature.png"),
+            ),
+        ),
+        (
+            "Wind map",
+            "NOAA HRRR",
+            lambda: probe(
+                "hrrr_map_layer_cli.py",
+                "--kind",
+                "wind",
+                *location,
+                "--cache",
+                str(output / "hrrr-cache"),
+                "--output",
+                str(output / "wind.png"),
+            ),
+        ),
+        (
+            "Moon phases",
+            "Astronomy Engine",
+            lambda: probe(
+                "moon_cycle_cli.py",
+                "--at",
+                "2024-04-08T18:21:00Z",
+            ),
+        ),
         ("REST API", "WeatherForge loopback", lambda: api_probe(output)),
-        ("Weather at a glance", "Open-Meteo, NWS, Astronomy Engine", lambda: probe(
-            "weather_summary_cli.py", *point, *cache,
-        )),
+        (
+            "Weather at a glance",
+            "Open-Meteo, NWS, Astronomy Engine",
+            lambda: probe(
+                "weather_summary_cli.py",
+                *point,
+                *cache,
+            ),
+        ),
     ]
     status: dict[int, str] = {}
 

@@ -33,7 +33,11 @@ def main() -> None:
     base = parser.parse_args().base_url.rstrip("/")
 
     status, schema = _get(base + "/openapi.json")
-    if status != 200 or not isinstance(schema, dict) or not _REQUIRED_PATHS <= schema["paths"].keys():
+    if (
+        status != 200
+        or not isinstance(schema, dict)
+        or not _REQUIRED_PATHS <= schema["paths"].keys()
+    ):
         parser.exit(1, "OpenAPI schema is missing required routes.\n")
 
     status, cycle = _get(base + "/v1/moon?at=2024-04-08T18%3A21%3A00Z")

@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("astronomy")
 
-from weatherforge.moon import MoonPhase, moon_cycle  # noqa: E402
+from weatherforge.moon import MoonPhase, moon_cycle
 
 
 def test_principal_phases_match_us_naval_observatory() -> None:

@@ -27,7 +27,9 @@ def check_gdal_tools() -> None:
     for tool in ("gdal_translate", "gdalwarp", "gdalinfo"):
         if shutil.which(tool) is None:
             raise RuntimeError("HRRR needs GDAL; in Termux run: pkg install -y gdal")
-    result = subprocess.run(["gdalinfo", "--formats"], capture_output=True, text=True, timeout=20)
+    result = subprocess.run(
+        ["gdalinfo", "--formats"], capture_output=True, text=True, timeout=20, check=False
+    )
     if result.returncode or not re.search(r"^\s*GRIB\s", result.stdout, re.MULTILINE):
         raise RuntimeError("Installed GDAL does not provide the GRIB decoder required for HRRR")
 
@@ -100,7 +102,9 @@ class HrrrTileSource:
     @staticmethod
     def _run(arguments: list[str]) -> str:
         try:
-            result = subprocess.run(arguments, capture_output=True, text=True, timeout=180)
+            result = subprocess.run(
+                arguments, capture_output=True, text=True, timeout=180, check=False
+            )
         except subprocess.TimeoutExpired as error:
             raise RuntimeError("HRRR GDAL processing timed out") from error
         if result.returncode:
@@ -197,9 +201,7 @@ class HrrrTileSource:
                 bands = metadata.get("bands", [])
                 attributes = bands[0].get("metadata", {}).get("", {}) if len(bands) == 1 else {}
                 run_time = int(
-                    datetime.strptime(parsed.netloc, "%Y%m%d%H")
-                    .replace(tzinfo=UTC)
-                    .timestamp()
+                    datetime.strptime(parsed.netloc, "%Y%m%d%H").replace(tzinfo=UTC).timestamp()
                 )
                 expected_time = run_time + int(lead[1:]) * 3600
                 if (

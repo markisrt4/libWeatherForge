@@ -80,9 +80,13 @@ class _Frame:
 
 def create_app(cache_root: str | Path | None = None) -> FastAPI:
     """Construct the API and its process-local frame registry."""
-    root = Path(cache_root if cache_root is not None else os.environ.get(
-        "WEATHERFORGE_CACHE_DIR", str(Path.home() / ".cache" / "weatherforge" / "api")
-    ))
+    root = Path(
+        cache_root
+        if cache_root is not None
+        else os.environ.get(
+            "WEATHERFORGE_CACHE_DIR", str(Path.home() / ".cache" / "weatherforge" / "api")
+        )
+    )
     frames: OrderedDict[str, _Frame] = OrderedDict()
     frame_lock = Lock()
 
@@ -115,7 +119,14 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
             return _error(504, "Provider timed out")
         return _error(502, "Provider data is unavailable or invalid")
 
-    for error_type in (requests.RequestException, ValueError, RuntimeError, KeyError, OSError, TypeError):
+    for error_type in (
+        requests.RequestException,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        OSError,
+        TypeError,
+    ):
         app.add_exception_handler(error_type, fail)
 
     def frame_payload(kind: str, frame: RadarFrame) -> dict[str, Any]:
@@ -159,7 +170,9 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
         cities: Annotated[list[City], Body(min_length=1, max_length=12)],
         provider: Annotated[CityWeatherProvider, Depends(city_provider)],
     ) -> dict[str, Any]:
-        hourly = provider.hourly(tuple(WeatherCity(c.name, c.latitude, c.longitude) for c in cities))
+        hourly = provider.hourly(
+            tuple(WeatherCity(c.name, c.latitude, c.longitude) for c in cities)
+        )
         return {
             "provider_id": "open_meteo",
             "results": [
@@ -187,7 +200,8 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
                     "status": "available" if result is not None else "unavailable",
                     "forecast": (
                         {key: value for key, value in wire(result).items() if key != "location"}
-                        if result is not None else None
+                        if result is not None
+                        else None
                     ),
                 }
                 for point, result in zip(points, results, strict=True)
@@ -215,7 +229,9 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
         except ModuleNotFoundError as error:
             if error.name != "astronomy":
                 raise
-            raise HTTPException(503, "Install the moon extra to enable lunar calculations") from error
+            raise HTTPException(
+                503, "Install the moon extra to enable lunar calculations"
+            ) from error
         try:
             return dict(wire(moon_cycle(at)))
         except ValueError as error:
@@ -223,8 +239,8 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
 
     @app.get("/v1/radar/frames", response_model=RadarResponse)
     def radar_frames(
+        source: Annotated[RadarProviderIf, Depends(radar_provider)],
         provider: RadarKind = "rainviewer",
-        source: RadarProviderIf = Depends(radar_provider),
     ) -> dict[str, Any]:
         return {
             "provider_id": source.provider_id,
@@ -240,7 +256,9 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
     @app.get(
         "/v1/tiles/{frame_id}/{z}/{x}/{y}.png",
         response_class=Response,
-        responses={200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}},
+        responses={
+            200: {"content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}}
+        },
     )
     def tile(
         request: Request, frame_id: str, z: int, x: int, y: int, palette: Palette = "universal"

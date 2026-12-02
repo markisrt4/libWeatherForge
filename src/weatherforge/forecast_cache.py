@@ -50,7 +50,9 @@ def _with_condition(row: dict[str, Any]) -> dict[str, Any]:
 def _decode(data: bytes) -> WeatherState:
     payload = json.loads(data)
     hourly = tuple(
-        HourlyForecast(**{**_with_condition(row), "timestamp": datetime.fromisoformat(row["timestamp"])})
+        HourlyForecast(
+            **{**_with_condition(row), "timestamp": datetime.fromisoformat(row["timestamp"])}
+        )
         for row in payload["hourly"]
     )
     daily = []

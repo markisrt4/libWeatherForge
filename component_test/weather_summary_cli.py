@@ -5,7 +5,6 @@ from contextlib import closing
 from pathlib import Path
 
 import requests
-
 from _measurements import measurement
 
 from weatherforge.forecast_cache import ForecastCache
