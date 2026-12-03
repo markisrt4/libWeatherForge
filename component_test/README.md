@@ -40,13 +40,14 @@ directory.
 
 ### Termux quality setup
 
-Install the native Ruff executable with `pkg install ruff`. In the activated
-`.venv-quality`, use `forge-ci setup --extra dev --extra quality-termux --extra api --extra moon`.
-The `quality-termux` extra keeps pip from building Ruff from source. Forge CI
-still checks the native Ruff version against its pin. Use Linux for the full
-gate if Termux's package version differs. The Moon tests need the `moon`
-extra, and their HTTP cases also need `api`. Add `radar` only if you also want
-to exercise the Pillow-based tiles.
+Activate the isolated environment that already has Forge CI installed, then
+run `bash scripts/setup-quality-env.sh` from the libWeatherForge root. On
+Termux it installs native Ruff and Pillow through `pkg`, then uses Forge CI
+to link just Pillow into that environment. The full gate type-checks the
+radar modules and needs Pillow even without running live tile probes.
+Forge CI still checks the native Ruff version against its pin. Use Linux for
+the full gate if Termux's package version differs. GDAL is only needed for
+live HRRR rendering.
 
 Probes 7–9 require the system `gdalinfo`, `gdal_translate`, and `gdalwarp`
 commands, and `gdalinfo --formats` must list GRIB. Run

@@ -173,10 +173,16 @@ def test_moon_position_returns_enu_and_validates_input(tmp_path):
         assert position["azimuth_deg"] == pytest.approx(200.386, abs=0.01)
         assert set(position["direction_enu"]) == {"east", "north", "up"}
         assert client.get("/v1/moon/position", params={**params, "latitude": 91}).status_code == 422
-        assert client.get("/v1/moon/position", params={**params, "altitude_m": "inf"}).status_code == 422
-        assert client.get(
-            "/v1/moon/position", params={**params, "at": "2024-04-08T18:21:00"}
-        ).status_code == 422
+        assert (
+            client.get("/v1/moon/position", params={**params, "altitude_m": "inf"}).status_code
+            == 422
+        )
+        assert (
+            client.get(
+                "/v1/moon/position", params={**params, "at": "2024-04-08T18:21:00"}
+            ).status_code
+            == 422
+        )
 
 
 def test_moon_track_returns_ordered_positions_and_bounds_samples(tmp_path):
