@@ -38,6 +38,16 @@ PNGs, caches, and the API startup log stay under
 `build/component-probes/` by default. Use `--output-dir` to select another
 directory.
 
+### Termux quality setup
+
+Install the native Ruff executable with `pkg install ruff`. In the activated
+`.venv-quality`, use `forge-ci setup --extra dev --extra quality-termux --extra api --extra moon`.
+The `quality-termux` extra keeps pip from building Ruff from source. Forge CI
+still checks the native Ruff version against its pin. Use Linux for the full
+gate if Termux's package version differs. The Moon tests need the `moon`
+extra, and their HTTP cases also need `api`. Add `radar` only if you also want
+to exercise the Pillow-based tiles.
+
 Probes 7–9 require the system `gdalinfo`, `gdal_translate`, and `gdalwarp`
 commands, and `gdalinfo --formats` must list GRIB. Run
 `bash scripts/install-system-deps.sh` on Debian, Ubuntu, or Termux, then
