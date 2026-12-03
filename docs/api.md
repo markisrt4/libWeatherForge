@@ -36,6 +36,18 @@ See the [Ethernet IDD](ethernet_idd.md) for listener ownership and port allocati
   establish that NWS covers the location.
 - `GET /v1/moon` returns the lunar cycle at the current instant. Supply
   the optional `at` query parameter for a specific instant.
+- `GET /v1/moon/position?latitude=42.33&longitude=-83.05` returns the
+  topocentric pointing direction and lunar phase. Optional parameters are
+  `at` (defaults to now), `altitude_m` (defaults to sea level), and
+  `refraction` (defaults to false).
+- `GET /v1/moon/track` uses the same coordinates, altitude, and refraction
+  options. It accepts an optional offset-aware `start` and returns a
+  `samples` array of Moon position objects in chronological order. The
+  default window is one hour with a five-minute step. Set
+  `duration_seconds` and `step_seconds` to customize the window. Both
+  parameters accept 1 through 86,400 seconds, with a maximum of 361
+  samples per request. The start and end are always included, so the last
+  step can be shorter than requested.
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -48,6 +60,14 @@ with a `Z` suffix and keep daily forecast dates in the location's calendar.
 Units appear in field names. Point forecast measurements use SI units and
 ratios. City and timed forecasts use Celsius and km/h, and timed precipitation
 probability is a percentage. Missing measurements are `null`.
+
+For Moon position, `azimuth_deg` increases clockwise from true north in
+the range [0, 360). `elevation_deg` is positive above the local horizontal
+plane. `direction_enu` is the equivalent unit vector with dimensionless
+`east`, `north`, and `up` components. Set `refraction=true` to apply the
+standard atmosphere model. The response echoes the setting. Pointing is
+relative to true north and the local horizontal plane. Camera orientation,
+terrain, and obstructions are handled by the client.
 
 ## Radar and model tiles
 

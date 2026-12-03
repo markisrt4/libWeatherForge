@@ -38,6 +38,17 @@ PNGs, caches, and the API startup log stay under
 `build/component-probes/` by default. Use `--output-dir` to select another
 directory.
 
+### Termux quality setup
+
+Activate the isolated environment that already has Forge CI installed, then
+run `bash scripts/setup-quality-env.sh` from the libWeatherForge root. On
+Termux it installs native Ruff and Pillow through `pkg`, then uses Forge CI
+to link just Pillow into that environment. The full gate type-checks the
+radar modules and needs Pillow even without running live tile probes.
+Forge CI still checks the native Ruff version against its pin. Use Linux for
+the full gate if Termux's package version differs. GDAL is only needed for
+live HRRR rendering.
+
 Probes 7–9 require the system `gdalinfo`, `gdal_translate`, and `gdalwarp`
 commands, and `gdalinfo --formats` must list GRIB. Run
 `bash scripts/install-system-deps.sh` on Debian, Ubuntu, or Termux, then
@@ -66,7 +77,8 @@ each provider's availability separately.
 | RainViewer metadata and PNG | `python component_test/rainviewer_radar_provider_cli.py --tile 7 34 47 --palette classic` creates a PNG. Omit `--tile` for metadata alone. Tile mode requires the `radar` extra. |
 | HRRR reflectivity | `python component_test/hrrr_radar_provider_cli.py --frame 1 --output hrrr.png` prints the model coverage and writes a rendered PNG. Tile mode requires the `radar` extra and GDAL. |
 | HRRR temperature and wind | `python component_test/hrrr_map_layer_cli.py --kind wind --location 42.33 -83.05` renders a wind tile. Repeat with `--kind temperature`. Both require the `radar` extra and GDAL. |
-| Lunar cycle | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z` reports a new moon and four upcoming phases. Requires the `moon` extra and works offline. |
+| Lunar cycle and position | `python component_test/moon_cycle_cli.py --at 2024-04-08T18:21:00Z --location 42.33 -83.05` reports the phase, next four events, and pointing direction. Requires the `moon` extra and works offline. |
+| Lunar track | Add `--track` to the lunar position command to print the next hour of pointing angles every five minutes. Use `--duration-seconds` and `--step-seconds` to change the window. |
 
 ## REST over a real socket
 

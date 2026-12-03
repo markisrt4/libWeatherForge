@@ -157,3 +157,51 @@ def test_moon_accepts_offset_times_and_rejects_naive_input(tmp_path):
         assert cycle["at"] == "2024-04-08T18:21:00Z"
         assert len(cycle["upcoming"]) == 4
         assert client.get("/v1/moon", params={"at": "2024-04-08T18:21:00"}).status_code == 422
+
+
+def test_moon_position_returns_enu_and_validates_input(tmp_path):
+    pytest.importorskip("astronomy")
+    params = {**COORDINATES, "at": "2024-04-08T14:21:00-04:00", "altitude_m": 120}
+    with TestClient(create_app(tmp_path)) as client:
+        response = client.get("/v1/moon/position", params=params)
+        assert response.status_code == 200, response.text
+        position = response.json()
+        assert position["at"] == "2024-04-08T18:21:00Z"
+        assert position["altitude_m"] == 120
+        assert position["phase"] == "new_moon"
+        assert position["refraction"] is False
+        assert position["azimuth_deg"] == pytest.approx(200.386, abs=0.01)
+        assert set(position["direction_enu"]) == {"east", "north", "up"}
+        assert client.get("/v1/moon/position", params={**params, "latitude": 91}).status_code == 422
+        assert (
+            client.get("/v1/moon/position", params={**params, "altitude_m": "inf"}).status_code
+            == 422
+        )
+        assert (
+            client.get(
+                "/v1/moon/position", params={**params, "at": "2024-04-08T18:21:00"}
+            ).status_code
+            == 422
+        )
+
+
+def test_moon_track_returns_ordered_positions_and_bounds_samples(tmp_path):
+    pytest.importorskip("astronomy")
+    params = {
+        **COORDINATES,
+        "start": "2024-04-08T14:21:00-04:00",
+        "duration_seconds": 650,
+        "step_seconds": 300,
+    }
+    with TestClient(create_app(tmp_path)) as client:
+        response = client.get("/v1/moon/track", params=params)
+        assert response.status_code == 200, response.text
+        samples = response.json()["samples"]
+        assert [item["at"] for item in samples] == [
+            "2024-04-08T18:21:00Z",
+            "2024-04-08T18:26:00Z",
+            "2024-04-08T18:31:00Z",
+            "2024-04-08T18:31:50Z",
+        ]
+        assert samples[0]["direction_enu"] != samples[-1]["direction_enu"]
+        assert client.get("/v1/moon/track", params={**params, "step_seconds": 1}).status_code == 422

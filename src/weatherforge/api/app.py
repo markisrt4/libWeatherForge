@@ -21,7 +21,9 @@ from weatherforge.api.schemas import (
     ForecastResponse,
     FrameResponse,
     IsoInstant,
+    MoonPositionResponse,
     MoonResponse,
+    MoonTrackResponse,
     RadarResponse,
     TimedPoint,
     TimedResponse,
@@ -234,6 +236,62 @@ def create_app(cache_root: str | Path | None = None) -> FastAPI:
             ) from error
         try:
             return dict(wire(moon_cycle(at)))
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.get("/v1/moon/position", response_model=MoonPositionResponse)
+    def lunar_position(
+        latitude: LatitudeQuery,
+        longitude: LongitudeQuery,
+        at: IsoInstant | None = None,
+        altitude_m: Annotated[float, Query(allow_inf_nan=False)] = 0.0,
+        refraction: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            from weatherforge.moon import moon_position
+        except ModuleNotFoundError as error:
+            if error.name != "astronomy":
+                raise
+            raise HTTPException(
+                503, "Install the moon extra to enable lunar calculations"
+            ) from error
+        try:
+            position = moon_position(
+                latitude, longitude, at, altitude_m=altitude_m, refraction=refraction
+            )
+            return dict(wire(position))
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.get("/v1/moon/track", response_model=MoonTrackResponse)
+    def lunar_track(
+        latitude: LatitudeQuery,
+        longitude: LongitudeQuery,
+        start: IsoInstant | None = None,
+        duration_seconds: Annotated[int, Query(ge=1, le=86400)] = 3600,
+        step_seconds: Annotated[int, Query(ge=1, le=86400)] = 300,
+        altitude_m: Annotated[float, Query(allow_inf_nan=False)] = 0.0,
+        refraction: bool = False,
+    ) -> dict[str, Any]:
+        try:
+            from weatherforge.moon import moon_track
+        except ModuleNotFoundError as error:
+            if error.name != "astronomy":
+                raise
+            raise HTTPException(
+                503, "Install the moon extra to enable lunar calculations"
+            ) from error
+        try:
+            samples = moon_track(
+                latitude,
+                longitude,
+                start,
+                duration_seconds=duration_seconds,
+                step_seconds=step_seconds,
+                altitude_m=altitude_m,
+                refraction=refraction,
+            )
+            return {"samples": wire(samples)}
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

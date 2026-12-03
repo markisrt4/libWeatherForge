@@ -193,6 +193,25 @@ class MoonResponse(PhaseEvent):
     upcoming: list[PhaseEvent]
 
 
+class DirectionENUResponse(BaseModel):
+    east: float
+    north: float
+    up: float
+
+
+class MoonPositionResponse(Coordinates, PhaseEvent):
+    altitude_m: float
+    azimuth_deg: float
+    elevation_deg: float
+    direction_enu: DirectionENUResponse
+    refraction: bool
+    illuminated_fraction: float
+
+
+class MoonTrackResponse(BaseModel):
+    samples: list[MoonPositionResponse]
+
+
 class FrameResponse(BaseModel):
     id: str
     kind: Literal["rainviewer", "hrrr", "temperature", "wind"]

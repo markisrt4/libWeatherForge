@@ -31,6 +31,8 @@ same registry.
 | `POST /v1/timed-forecasts` | JSON array of 1–12 objects with `latitude`, `longitude`, and offset-aware `at` | Ordered results with per-item availability, selected hour, and weather |
 | `GET /v1/alerts` | Decimal-degree `latitude` and `longitude` | NWS alerts and coverage status |
 | `GET /v1/moon` | Optional offset-aware `at` | Phase, waxing flag, illuminated fraction, and the next four principal events |
+| `GET /v1/moon/position` | Decimal-degree `latitude` and `longitude`; optional `at`, `altitude_m`, and `refraction` | True azimuth, elevation, ENU unit vector, phase, and illuminated fraction |
+| `GET /v1/moon/track` | Same observer settings as position; optional `start`, `duration_seconds`, and `step_seconds` | Up to 361 chronological position samples with both endpoints included |
 | `GET /v1/radar/frames` | Optional `provider` of `rainviewer` or `hrrr` | Radar frame metadata and service-relative XYZ templates |
 | `GET /v1/model-layers/{kind}/frame` | `kind` of `temperature` or `wind` | HRRR model frame metadata and XYZ template |
 | `GET /v1/tiles/{frame_id}/{z}/{x}/{y}.png` | Discovered frame ID and XYZ indices; optional reflectivity palette | `image/png` with ETag and `Cache-Control: public, max-age=300` |
