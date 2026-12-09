@@ -1,4 +1,4 @@
-"""Versioned weather endpoints backed by the library providers."""
+"""! @brief Versioned weather endpoints backed by the library providers."""
 
 import os
 from collections import OrderedDict
@@ -48,28 +48,51 @@ LongitudeQuery = Annotated[float, Query(ge=-180, le=180)]
 
 
 def city_provider() -> Iterator[CityWeatherProvider]:
+    """! @brief Provide a city forecast adapter for a single request.
+
+    @return Iterator yielding the Open-Meteo city provider and closing it on exit.
+    """
     with closing(CityWeatherProvider()) as provider:
         yield provider
 
 
 def timed_provider() -> Iterator[TimedForecastProvider]:
+    """! @brief Provide a timed forecast adapter for a single request.
+
+    @return Iterator yielding the Open-Meteo timed provider and closing it on exit.
+    """
     with closing(TimedForecastProvider()) as provider:
         yield provider
 
 
 def alert_provider() -> Iterator[NwsWeatherAlertProvider]:
+    """! @brief Provide a National Weather Service adapter for a single request.
+
+    The WEATHERFORGE_NWS_USER_AGENT environment variable can override the default.
+
+    @return Iterator yielding the configured NWS alert provider and closing it on exit.
+    """
     user_agent = os.environ.get("WEATHERFORGE_NWS_USER_AGENT", NwsWeatherAlertProvider.USER_AGENT)
     with closing(NwsWeatherAlertProvider(user_agent=user_agent)) as provider:
         yield provider
 
 
 def radar_provider(provider: RadarKind = "rainviewer") -> Iterator[RadarProviderIf]:
+    """! @brief Provide the requested radar adapter for a single request.
+
+    @param provider Radar catalog to query, either rainviewer or hrrr.
+    @return Iterator yielding the selected adapter and closing it on exit.
+    """
     adapter = RainViewerRadarProvider() if provider == "rainviewer" else HrrrRadarProvider()
     with closing(adapter) as source:
         yield source
 
 
 def layer_provider() -> Iterator[HrrrMapLayerProvider]:
+    """! @brief Provide an HRRR map layer adapter for a single request.
+
+    @return Iterator yielding the HRRR map layer provider and closing it on exit.
+    """
     with closing(HrrrMapLayerProvider()) as provider:
         yield provider
 
@@ -81,7 +104,11 @@ class _Frame:
 
 
 def create_app(cache_root: str | Path | None = None) -> FastAPI:
-    """Construct the API and its process-local frame registry."""
+    """! @brief Construct the API and its process-local frame registry.
+
+    @param cache_root Disk cache root, defaulting to WEATHERFORGE_CACHE_DIR or the user cache.
+    @return FastAPI application that initializes shared providers and tile sources at startup.
+    """
     root = Path(
         cache_root
         if cache_root is not None

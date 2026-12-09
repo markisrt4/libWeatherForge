@@ -1,4 +1,4 @@
-"""Provider-independent contract for active weather alerts."""
+"""! @brief Provider-independent contract for active weather alerts."""
 
 from abc import ABC, abstractmethod
 
@@ -7,20 +7,22 @@ from weatherforge.weather_alert import WeatherAlert
 
 
 class WeatherAlertProviderIf(ABC):
-    """Retrieve active alerts for a location."""
+    """! @brief Retrieve active alerts for a location."""
 
     @property
     @abstractmethod
     def provider_id(self) -> str:
-        """Return the stable provider identifier.
+        """! @brief Return the stable provider identifier.
 
+        @param self Weather alert adapter.
         @return Identifier for the alert provider.
         """
 
     @abstractmethod
     def active_alerts(self, location: WeatherLocation) -> tuple[WeatherAlert, ...]:
-        """Return active alerts reported for the given location.
+        """! @brief Return active alerts reported for the given location.
 
+        @param self Weather alert adapter.
         @param location Geographic location to query.
         @return Normalized alerts from the provider.
         """

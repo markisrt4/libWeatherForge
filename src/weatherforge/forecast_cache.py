@@ -1,4 +1,4 @@
-"""Persistent point forecasts and offline fallback."""
+"""! @brief Persistent point forecasts and offline fallback."""
 
 import json
 import math
@@ -28,7 +28,7 @@ from weatherforge.weather_provider_if import WeatherProviderIf
 
 @dataclass(frozen=True, slots=True)
 class CachedForecast:
-    """A normalized forecast with its cache and freshness status."""
+    """! @brief A normalized forecast with its cache and freshness status."""
 
     state: WeatherState
     from_cache: bool
@@ -74,7 +74,7 @@ def _decode(data: bytes) -> WeatherState:
 
 
 class ForecastCache:
-    """Persist normalized point forecasts by provider and coordinates."""
+    """! @brief Persist normalized point forecasts by provider and coordinates."""
 
     def __init__(
         self,
@@ -83,6 +83,13 @@ class ForecastCache:
         *,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        """! @brief Configure a disk cache for normalized point forecasts.
+
+        @param self Forecast cache instance.
+        @param provider Caller-managed adapter used for refresh and cache identity.
+        @param cache_root Directory for per-provider and per-coordinate forecast files.
+        @param clock Callable returning Unix seconds for freshness comparisons.
+        """
         self._provider = provider
         self._root = Path(cache_root)
         self._clock = clock
@@ -95,7 +102,25 @@ class ForecastCache:
         *,
         offline: bool = False,
     ) -> CachedForecast:
-        """Reuse fresh data, refresh stale data, and fall back when unavailable."""
+        """! @brief Reuse fresh data, refresh stale data, and fall back when unavailable.
+
+        The instance lock serializes cache reads and refreshes. Unreadable or mismatched
+        entries are treated as misses. A usable stale entry is returned on a refresh error.
+
+        @param self Forecast cache instance.
+        @param location Named geographic location in decimal degrees north and east.
+        @param max_age_seconds Maximum nonnegative age for considering cached data fresh, in
+            seconds.
+        @param offline Skip network refreshes and use a readable cached entry regardless of age.
+        @return Normalized forecast with cache and freshness flags.
+        @exception ValueError If coordinates or age are invalid or refresh data is invalid without a
+            fallback.
+        @exception RuntimeError If offline data is missing or the provider cannot refresh without a
+            fallback.
+        @exception requests.RequestException If the provider request fails without a cached
+            fallback.
+        @exception OSError If the refreshed forecast cannot be written to the cache.
+        """
         if not math.isfinite(max_age_seconds) or max_age_seconds < 0:
             raise ValueError("Maximum forecast age must be finite and nonnegative")
         if not -90 <= location.latitude <= 90 or not -180 <= location.longitude <= 180:

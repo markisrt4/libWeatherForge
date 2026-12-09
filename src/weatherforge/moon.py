@@ -1,4 +1,4 @@
-"""Offline lunar phases, illumination, and topocentric pointing."""
+"""! @brief Offline lunar phases, illumination, and topocentric pointing."""
 
 import math
 from dataclasses import dataclass
@@ -22,7 +22,7 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class MoonPhaseEvent:
-    """A principal lunar phase and its predicted UTC time."""
+    """! @brief A principal lunar phase and its predicted UTC time."""
 
     phase: MoonPhase
     at: datetime
@@ -30,7 +30,7 @@ class MoonPhaseEvent:
 
 @dataclass(frozen=True, slots=True)
 class MoonCycle:
-    """The Moon's phase and illuminated fraction at a UTC instant."""
+    """! @brief The Moon's phase and illuminated fraction at a UTC instant."""
 
     at: datetime
     phase: MoonPhase
@@ -41,7 +41,7 @@ class MoonCycle:
 
 @dataclass(frozen=True, slots=True)
 class DirectionENU:
-    """Dimensionless unit vector in the local east, north, and up frame."""
+    """! @brief Dimensionless unit vector in the local east, north, and up frame."""
 
     east: float
     north: float
@@ -50,7 +50,7 @@ class DirectionENU:
 
 @dataclass(frozen=True, slots=True)
 class MoonPosition:
-    """Direction to the Moon's center as seen from the specified observer."""
+    """! @brief Direction to the Moon's center as seen from the specified observer."""
 
     at: datetime
     latitude: float
@@ -93,10 +93,12 @@ def _lunar_state(instant: astronomy.Time) -> tuple[MoonPhase, bool, float]:
 
 
 def moon_cycle(at: datetime | None = None) -> MoonCycle:
-    """Calculate the lunar phase and the next four principal events.
+    """! @brief Calculate the lunar phase and the next four principal events.
 
     @param at Offset-aware instant, defaulting to current UTC time.
     @return Geocentric lunar conditions and subsequent phase events in UTC.
+    @exception ValueError If the observation time has no UTC offset or is outside the supported
+        range.
     """
     at, instant = _observation_time(at)
     phase, waxing, illuminated_fraction = _lunar_state(instant)
@@ -124,7 +126,7 @@ def moon_position(
     altitude_m: float = 0.0,
     refraction: bool = False,
 ) -> MoonPosition:
-    """Calculate the Moon's apparent direction from a geographic location.
+    """! @brief Calculate the Moon's apparent direction from a geographic location.
 
     @param latitude Latitude in degrees north.
     @param longitude Longitude in degrees east.
@@ -133,6 +135,7 @@ def moon_position(
     @param refraction Apply a standard atmosphere correction to the direction.
     @return Azimuth clockwise from true north, elevation above the local
         horizontal plane, an equivalent ENU unit vector, and lunar phase.
+    @exception ValueError If the coordinates, altitude, or observation time are invalid.
     """
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
         raise ValueError("Moon position coordinates are out of range")
@@ -180,7 +183,7 @@ def moon_track(
     altitude_m: float = 0.0,
     refraction: bool = False,
 ) -> tuple[MoonPosition, ...]:
-    """Sample the Moon's pointing direction over a time interval.
+    """! @brief Sample the Moon's pointing direction over a time interval.
 
     @param latitude Latitude in degrees north.
     @param longitude Longitude in degrees east.
@@ -190,6 +193,7 @@ def moon_track(
     @param altitude_m Observer altitude in meters above sea level.
     @param refraction Apply standard atmospheric refraction.
     @return Up to 361 chronological positions including both endpoints.
+    @exception ValueError If the sampling limits, observer, or observation times are invalid.
     """
     if not 1 <= duration_seconds <= 86400:
         raise ValueError("Track duration must be between 1 and 86400 seconds")

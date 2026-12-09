@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Open-Meteo implementation of the weather provider contract."""
+"""! @brief Open-Meteo implementation of the weather provider contract."""
 
 from __future__ import annotations
 
@@ -34,6 +34,8 @@ from weatherforge.weather_provider_if import WeatherProviderIf
 
 
 class OpenMeteoWeatherProvider(WeatherProviderIf):
+    """! @brief Normalize Open-Meteo point forecasts into the shared weather models."""
+
     URL = "https://api.open-meteo.com/v1/forecast"
 
     def __init__(
@@ -44,6 +46,15 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         clock: Callable[[], float] = time.time,
         utc_timestamps: bool = False,
     ) -> None:
+        """! @brief Configure Open-Meteo point requests and timestamp normalization.
+
+        @param self Open-Meteo point forecast adapter.
+        @param timeout_seconds Requests timeout for a forecast query, in seconds.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        @param clock Callable returning Unix seconds to stamp a successful fetch.
+        @param utc_timestamps Convert the provider's local forecast times to offset-aware UTC when
+            enabled.
+        """
         self._timeout_seconds = timeout_seconds
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
@@ -51,15 +62,36 @@ class OpenMeteoWeatherProvider(WeatherProviderIf):
         self._utc_timestamps = utc_timestamps
 
     def close(self) -> None:
-        """Close the HTTP session created by this provider."""
+        """! @brief Close the HTTP session created by this provider.
+
+        @param self Open-Meteo point forecast adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     @property
     def provider_id(self) -> str:
+        """! @brief Identify the Open-Meteo point forecast adapter.
+
+        @param self Open-Meteo point forecast adapter.
+        @return Stable provider key open_meteo.
+        """
         return "open_meteo"
 
     def refresh(self, location: WeatherLocation | None = None) -> WeatherState:
+        """! @brief Fetch and normalize current conditions, hourly forecasts, and daily forecasts.
+
+        Temperatures, speeds, depths, and pressures are converted to SI units.
+        With UTC timestamp conversion disabled, forecast times stay local as supplied.
+
+        @param self Open-Meteo point forecast adapter.
+        @param location Point to query in decimal degrees north and east, with caller-supplied
+            location labels.
+        @return Normalized weather with the fetch time in Unix seconds.
+        @exception ValueError If a location is missing, the response is incomplete, or required time
+            data is invalid.
+        @exception requests.RequestException If the Open-Meteo request fails.
+        """
         if location is None:
             raise ValueError("Open-Meteo requires a weather location")
         response = self._session.get(

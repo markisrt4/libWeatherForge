@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Normalized provider-independent weather domain models."""
+"""! @brief Normalized provider-independent weather domain models."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from enum import Enum, StrEnum
 
 
 class WeatherCondition(Enum):
+    """! @brief Represent normalized weather categories, including unknown provider conditions."""
+
     UNKNOWN = "unknown"
     CLEAR = "clear"
     PARTLY_CLOUDY = "partly_cloudy"
@@ -25,6 +27,11 @@ class WeatherCondition(Enum):
 
 @dataclass(frozen=True, slots=True)
 class WeatherLocation:
+    """! @brief Identify a named forecast point in decimal degrees north and east.
+
+    The source records where the location came from.
+    """
+
     latitude: float
     longitude: float
     name: str
@@ -33,6 +40,8 @@ class WeatherLocation:
 
 @dataclass(frozen=True, slots=True)
 class WeatherSource:
+    """! @brief Identify a forecast provider by stable ID, display name, and optional model."""
+
     provider_id: str
     display_name: str
     model: str | None = None
@@ -40,6 +49,13 @@ class WeatherSource:
 
 @dataclass(frozen=True, slots=True)
 class CurrentWeather:
+    """! @brief Represent normalized current conditions with optional measurements.
+
+    Temperatures are kelvin, precipitation depths are meters, and pressures are
+    pascals. Wind speeds are meters per second and directions are degrees.
+    Humidity and cloud cover are ratios on a 0-to-1 scale.
+    """
+
     temperature_k: float | None = None
     apparent_temperature_k: float | None = None
     relative_humidity: float | None = None
@@ -58,6 +74,12 @@ class CurrentWeather:
 
 @dataclass(frozen=True, slots=True)
 class HourlyForecast:
+    """! @brief Represent one forecast hour with normalized condition and measurements.
+
+    Temperatures are kelvin, precipitation is meters, and wind is meters per second.
+    Probability and cloud cover are 0-to-1 ratios. The provider supplies the timestamp.
+    """
+
     timestamp: datetime
     temperature_k: float | None = None
     apparent_temperature_k: float | None = None
@@ -70,6 +92,12 @@ class HourlyForecast:
 
 @dataclass(frozen=True, slots=True)
 class DailyForecast:
+    """! @brief Represent one calendar day's forecast, including high, low, sunrise, and sunset.
+
+    Temperatures are kelvin, wind is meters per second, and probability is a ratio.
+    The provider supplies the calendar date and optional sunrise and sunset instants.
+    """
+
     date: date
     condition: WeatherCondition = WeatherCondition.UNKNOWN
     temperature_high_k: float | None = None
@@ -82,6 +110,11 @@ class DailyForecast:
 
 @dataclass(frozen=True, slots=True)
 class WeatherState:
+    """! @brief Collect current, hourly, and daily data for a geographic forecast point.
+
+    Coordinates are in decimal degrees and fetched_at is Unix seconds.
+    """
+
     latitude: float
     longitude: float
     location_name: str
@@ -95,6 +128,8 @@ class WeatherState:
 
 @dataclass(frozen=True)
 class WeatherCity:
+    """! @brief Identify a city by name and coordinates in decimal degrees north and east."""
+
     name: str
     latitude: float
     longitude: float
@@ -102,6 +137,12 @@ class WeatherCity:
 
 @dataclass(frozen=True)
 class CityWeatherHours:
+    """! @brief Store a city's aligned hourly readings indexed by UTC Unix seconds.
+
+    Temperature is Celsius, wind is km/h, and precipitation is millimeters
+    accumulated over the preceding hour. A missing reading is None.
+    """
+
     city: WeatherCity
     times: tuple[int, ...]
     temperature_c: tuple[float | None, ...]
@@ -111,13 +152,18 @@ class CityWeatherHours:
 
 @dataclass(frozen=True, slots=True)
 class TimedLocation:
-    """Coordinates in decimal degrees and an offset-aware forecast time."""
+    """! @brief Coordinates in decimal degrees and an offset-aware forecast time."""
 
     latitude: float
     longitude: float
     time: datetime
 
     def __post_init__(self) -> None:
+        """! @brief Validate the requested geographic coordinates and forecast time.
+
+        @param self Timed forecast request.
+        @exception ValueError If coordinates are out of range or the time has no UTC offset.
+        """
         if not -90 <= self.latitude <= 90 or not -180 <= self.longitude <= 180:
             raise ValueError("Forecast coordinates are out of range")
         if self.time.utcoffset() is None:
@@ -126,7 +172,11 @@ class TimedLocation:
 
 @dataclass(frozen=True, slots=True)
 class TimedForecast:
-    """The closest available hourly forecast for a requested location and time."""
+    """! @brief The closest available hourly forecast for a requested location and time.
+
+    valid_at is the selected forecast hour in UTC. Temperature is Celsius, rain
+    probability is a percentage, and wind speed is kilometers per hour.
+    """
 
     location: TimedLocation
     valid_at: datetime
@@ -137,7 +187,7 @@ class TimedForecast:
 
 
 class MoonPhase(StrEnum):
-    """Names of the eight conventional lunar phases."""
+    """! @brief Names of the eight conventional lunar phases."""
 
     NEW_MOON = "new_moon"
     WAXING_CRESCENT = "waxing_crescent"

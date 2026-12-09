@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""RainViewer implementation of the weather-radar provider contract."""
+"""! @brief RainViewer implementation of the weather-radar provider contract."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from weatherforge.radar_provider_if import RadarFrame, RadarProviderIf
 
 
 class RainViewerRadarProvider(RadarProviderIf):
-    """Discover recent RainViewer radar frames and their XYZ tile templates."""
+    """! @brief Discover recent RainViewer radar frames and their XYZ tile templates."""
 
     URL = "https://api.rainviewer.com/public/weather-maps.json"
 
@@ -22,6 +22,14 @@ class RainViewerRadarProvider(RadarProviderIf):
         session: requests.Session | None = None,
         tile_size: int = 256,
     ) -> None:
+        """! @brief Configure requests for the RainViewer public radar catalog.
+
+        @param self RainViewer radar catalog adapter.
+        @param timeout_seconds Requests timeout for a catalog query, in seconds.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        @param tile_size Requested square PNG tile dimension in pixels, either 256 or 512.
+        @exception ValueError If the requested tile dimension is unsupported.
+        """
         if tile_size not in (256, 512):
             raise ValueError("RainViewer tile size must be 256 or 512")
         self._timeout_seconds = timeout_seconds
@@ -30,15 +38,30 @@ class RainViewerRadarProvider(RadarProviderIf):
         self._tile_size = tile_size
 
     def close(self) -> None:
-        """Close the HTTP session created by this provider."""
+        """! @brief Close the HTTP session created by this provider.
+
+        @param self RainViewer radar catalog adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     @property
     def provider_id(self) -> str:
+        """! @brief Identify the RainViewer observed-radar adapter.
+
+        @param self RainViewer radar catalog adapter.
+        @return Stable provider key rainviewer.
+        """
         return "rainviewer"
 
     def get_frames(self) -> tuple[RadarFrame, ...]:
+        """! @brief Discover usable past radar frames from the RainViewer public catalog.
+
+        @param self RainViewer radar catalog adapter.
+        @return Frames ordered oldest to newest, with UTC Unix timestamps and XYZ URL templates.
+        @exception ValueError If metadata is invalid or contains no usable past frames.
+        @exception requests.RequestException If the catalog request fails.
+        """
         response = self._session.get(self.URL, timeout=self._timeout_seconds)
         response.raise_for_status()
         payload = response.json()

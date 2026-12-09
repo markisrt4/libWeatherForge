@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Radar palettes for PNG tile rendering."""
+"""! @brief Radar palettes for PNG tile rendering."""
 
 from enum import StrEnum
 from io import BytesIO
@@ -11,7 +11,7 @@ from PIL import Image
 
 
 class RadarPalette(StrEnum):
-    """Supported reflectivity color palettes."""
+    """! @brief Supported reflectivity color palettes."""
 
     UNIVERSAL = "universal"
     CLASSIC = "classic"
@@ -71,7 +71,12 @@ def _nearest_dbz(red: int, green: int, blue: int) -> int:
 
 
 def recolor_classic(source: bytes) -> bytes:
-    """Translate a Universal Blue PNG into an ORC classic radar palette."""
+    """! @brief Translate a Universal Blue PNG into an ORC classic radar palette.
+
+    @param source Encoded source PNG using Universal Blue reflectivity colors.
+    @return Classic RGBA PNG bytes, with input alpha preserved.
+    @exception OSError If the source image cannot be decoded.
+    """
     with Image.open(BytesIO(source)) as image:
         rgba = image.convert("RGBA")
         pixels = []

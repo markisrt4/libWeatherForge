@@ -1,4 +1,4 @@
-"""Request validation and weather wire values."""
+"""! @brief Request validation and weather wire values."""
 
 import math
 from dataclasses import asdict, is_dataclass
@@ -20,11 +20,15 @@ Longitude = Annotated[float, Field(ge=-180, le=180)]
 
 
 class Coordinates(BaseModel):
+    """! @brief Validate latitude and longitude in decimal degrees north and east."""
+
     latitude: Latitude
     longitude: Longitude
 
 
 class City(Coordinates):
+    """! @brief Validate a named city with geographic coordinates and a 1–120 character name."""
+
     name: Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -41,6 +45,8 @@ IsoInstant = Annotated[AwareDatetime, BeforeValidator(_iso_instant)]
 
 
 class TimedPoint(Coordinates):
+    """! @brief Validate a geographic forecast point and ISO 8601 time with a UTC offset."""
+
     at: IsoInstant
 
 
@@ -48,7 +54,13 @@ _FRACTIONS = {"precipitation_probability", "relative_humidity", "cloud_cover"}
 
 
 def wire(value: Any) -> Any:
-    """Encode library values using the public JSON field and time conventions."""
+    """! @brief Encode library values using the public JSON field and time conventions.
+
+    @param value Domain value or nested collection to encode.
+    @return Value using ISO dates, UTC Z timestamps, and null for non-finite floats.
+        Humidity, cloud cover, and precipitation probability keys gain a _fraction suffix.
+    @exception ValueError If a datetime has no UTC offset.
+    """
     if is_dataclass(value) and not isinstance(value, type):
         return wire(asdict(value))
     if isinstance(value, Enum):
@@ -72,12 +84,19 @@ def wire(value: Any) -> Any:
 
 
 class Source(BaseModel):
+    """! @brief Carry a forecast provider's identifier, display name, and optional model."""
+
     provider_id: str
     display_name: str
     model: str | None
 
 
 class CurrentConditions(BaseModel):
+    """! @brief Carry current conditions in kelvin, meters, pascals, degrees, and SI wind speeds.
+
+    Relative humidity and cloud cover are fractions, with unavailable values null.
+    """
+
     temperature_k: float | None
     apparent_temperature_k: float | None
     relative_humidity_fraction: float | None
@@ -95,6 +114,8 @@ class CurrentConditions(BaseModel):
 
 
 class Hour(BaseModel):
+    """! @brief Carry one offset-aware forecast hour with normalized values and condition."""
+
     timestamp: AwareDatetime
     temperature_k: float | None
     apparent_temperature_k: float | None
@@ -106,6 +127,8 @@ class Hour(BaseModel):
 
 
 class Day(BaseModel):
+    """! @brief Carry daily high and low temperatures, precipitation probability, and sun times."""
+
     date: date
     condition: WeatherCondition
     temperature_high_k: float | None
@@ -117,6 +140,8 @@ class Day(BaseModel):
 
 
 class ForecastResponse(Coordinates):
+    """! @brief Return normalized point conditions, hourly and daily forecasts, and cache status."""
+
     location_name: str
     location_source: str
     source: Source
@@ -129,6 +154,8 @@ class ForecastResponse(Coordinates):
 
 
 class CitySeries(BaseModel):
+    """! @brief Carry a city's hourly Celsius, km/h, and precipitation millimeter series."""
+
     city: City
     times: list[AwareDatetime]
     temperature_c: list[float | None]
@@ -137,11 +164,15 @@ class CitySeries(BaseModel):
 
 
 class CityResponse(BaseModel):
+    """! @brief Return the city forecast provider and city series in request order."""
+
     provider_id: str
     results: list[CitySeries]
 
 
 class TimedHour(BaseModel):
+    """! @brief Carry a selected forecast hour with Celsius, percent rain probability, and km/h."""
+
     valid_at: AwareDatetime
     temperature_c: float | None
     rain_probability_percent: float | None
@@ -150,17 +181,23 @@ class TimedHour(BaseModel):
 
 
 class TimedResult(BaseModel):
+    """! @brief Pair a requested point and time with a forecast or an unavailable status."""
+
     request: TimedPoint
     status: Literal["available", "unavailable"]
     forecast: TimedHour | None
 
 
 class TimedResponse(BaseModel):
+    """! @brief Return the timed forecast provider and results in request order."""
+
     provider_id: str
     results: list[TimedResult]
 
 
 class Alert(BaseModel):
+    """! @brief Carry a normalized alert with provider identity and offset-aware event times."""
+
     identifier: str
     event: str
     headline: str
@@ -177,29 +214,39 @@ class Alert(BaseModel):
 
 
 class AlertResponse(BaseModel):
+    """! @brief Return alerts with an explicit provider coverage status."""
+
     provider_id: str
     coverage: Literal["confirmed", "unknown"]
     alerts: list[Alert]
 
 
 class PhaseEvent(BaseModel):
+    """! @brief Associate a lunar phase with an offset-aware observation or event time."""
+
     phase: MoonPhase
     at: AwareDatetime
 
 
 class MoonResponse(PhaseEvent):
+    """! @brief Return current lunar illumination, waxing status, and upcoming phase events."""
+
     waxing: bool
     illuminated_fraction: float
     upcoming: list[PhaseEvent]
 
 
 class DirectionENUResponse(BaseModel):
+    """! @brief Encode a unit direction as local east, north, and up components."""
+
     east: float
     north: float
     up: float
 
 
 class MoonPositionResponse(Coordinates, PhaseEvent):
+    """! @brief Return the Moon's offset-aware position and pointing angles in degrees."""
+
     altitude_m: float
     azimuth_deg: float
     elevation_deg: float
@@ -209,10 +256,14 @@ class MoonPositionResponse(Coordinates, PhaseEvent):
 
 
 class MoonTrackResponse(BaseModel):
+    """! @brief Return chronological samples of the apparent lunar position."""
+
     samples: list[MoonPositionResponse]
 
 
 class FrameResponse(BaseModel):
+    """! @brief Expose a time-stamped raster frame and its tile URL and maximum XYZ zoom."""
+
     id: str
     kind: Literal["rainviewer", "hrrr", "temperature", "wind"]
     valid_at: AwareDatetime
@@ -221,5 +272,7 @@ class FrameResponse(BaseModel):
 
 
 class RadarResponse(BaseModel):
+    """! @brief Return a radar catalog's provider and available frames."""
+
     provider_id: str
     frames: list[FrameResponse]
