@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
-"""National Weather Service active-alert provider."""
+"""! @brief National Weather Service active-alert provider."""
 
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ AlertLevel = TypeVar("AlertLevel", bound=StrEnum)
 
 
 class NwsWeatherAlertProvider(WeatherAlertProviderIf):
+    """! @brief Fetch and normalize active alerts from the US National Weather Service."""
+
     URL = "https://api.weather.gov/alerts/active"
     USER_AGENT = "(https://github.com/markisrt4/libWeatherForge, libWeatherForge)"
 
@@ -33,21 +35,46 @@ class NwsWeatherAlertProvider(WeatherAlertProviderIf):
         session: requests.Session | None = None,
         user_agent: str = USER_AGENT,
     ) -> None:
+        """! @brief Configure an HTTP adapter for the NWS active-alert endpoint.
+
+        @param self NWS alert adapter.
+        @param timeout_seconds Requests timeout for an alert query, in seconds.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        @param user_agent Identifier sent in the User-Agent header on NWS requests.
+        """
         self._timeout_seconds = timeout_seconds
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
         self._user_agent = user_agent
 
     def close(self) -> None:
-        """Close the HTTP session created by this provider."""
+        """! @brief Close the HTTP session created by this provider.
+
+        @param self NWS alert adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     @property
     def provider_id(self) -> str:
+        """! @brief Identify the US National Weather Service alert adapter.
+
+        @param self NWS alert adapter.
+        @return Stable provider key nws.
+        """
         return "nws"
 
     def active_alerts(self, location: WeatherLocation) -> tuple[WeatherAlert, ...]:
+        """! @brief Query the NWS active-alert feed by latitude and longitude.
+
+        Unknown classifications map to their corresponding unknown enum value.
+
+        @param self NWS alert adapter.
+        @param location Geographic point in decimal degrees north and east.
+        @return Normalized alerts in provider order, with the provider's timestamp offsets.
+        @exception ValueError If the feed or a required alert identifier or timestamp is invalid.
+        @exception requests.RequestException If the NWS request fails.
+        """
         response = self._session.get(
             self.URL,
             params={"point": f"{location.latitude},{location.longitude}"},

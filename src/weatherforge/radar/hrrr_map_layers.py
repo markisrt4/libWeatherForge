@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Render HRRR temperature and wind-speed fields as PNG tiles."""
+"""! @brief Render HRRR temperature and wind-speed fields as PNG tiles."""
 
 import math
 from io import BytesIO
@@ -34,7 +34,14 @@ WIND_COLORS = (
 
 
 def color_model_layer(data: bytes, kind: str, secondary: bytes | None = None) -> bytes:
-    """Render a numeric field as a continuous temperature or wind-speed heatmap."""
+    """! @brief Render a numeric field as a continuous temperature or wind-speed heatmap.
+
+    @param data Raw 256-by-256 numeric TIFF, in Celsius for temperature or m/s for eastward wind.
+    @param kind Rendering mode, either temperature or wind.
+    @param secondary Matching northward wind component as a numeric TIFF in meters per second.
+    @return RGBA PNG heatmap with transparent pixels where values are missing or invalid.
+    @exception ValueError If the layer, numeric tile shape or mode, or wind inputs are invalid.
+    """
     if kind not in {"temperature", "wind"}:
         raise ValueError("Unsupported model layer")
 
@@ -82,7 +89,16 @@ def color_model_layer(data: bytes, kind: str, secondary: bytes | None = None) ->
 
 
 def render_model_layer(frame: RadarFrame, source: HrrrTileSource, z: int, x: int, y: int) -> bytes:
-    """Resolve the frame's fields through the shared HRRR tile source."""
+    """! @brief Resolve the frame's fields through the shared HRRR tile source.
+
+    @param frame HRRR layer frame containing one temperature or two wind field references.
+    @param source Shared numeric tile source that downloads, decodes, and caches the model fields.
+    @param z XYZ zoom level within the frame's supported range.
+    @param x Zero-based tile column, increasing east from the western edge.
+    @param y Zero-based tile row, increasing south from the northern edge.
+    @return PNG bytes for the requested weather layer and XYZ tile.
+    @exception ValueError If the frame, zoom, fields, or tile coordinates are invalid.
+    """
     reference = urlparse(frame.tile_url)
     params = parse_qs(reference.query)
     kind = params.get("kind", [""])[0]

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Download one HRRR GRIB field, decode with GDAL, and render map tiles."""
+"""! @brief Download one HRRR GRIB field, decode with GDAL, and render map tiles."""
 
 import json
 import math
@@ -23,7 +23,11 @@ from weatherforge.providers.hrrr_radar import HrrrRadarProvider
 
 
 def check_gdal_tools() -> None:
-    """Require native tools packaged by Termux, without Python GDAL bindings."""
+    """! @brief Require native tools packaged by Termux, without Python GDAL bindings.
+
+    @exception RuntimeError If a required utility or its GRIB decoder is unavailable.
+    @exception subprocess.TimeoutExpired If the GDAL format probe exceeds 20 seconds.
+    """
     for tool in ("gdal_translate", "gdalwarp", "gdalinfo"):
         if shutil.which(tool) is None:
             raise RuntimeError("HRRR needs GDAL; in Termux run: pkg install -y gdal")
@@ -35,7 +39,14 @@ def check_gdal_tools() -> None:
 
 
 def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
-    """Return an XYZ tile's EPSG:3857 bounds."""
+    """! @brief Return an XYZ tile's EPSG:3857 bounds.
+
+    @param z XYZ zoom level from 0 through 9.
+    @param x Zero-based tile column, increasing east from the western edge.
+    @param y Zero-based tile row, increasing south from the northern edge.
+    @return Left, bottom, right, and top coordinates in Web Mercator meters.
+    @exception ValueError If the zoom, column, or row is outside the tile grid.
+    """
     if not (0 <= z <= 9 and 0 <= x < 2**z and 0 <= y < 2**z):
         raise ValueError("invalid HRRR tile coordinates")
     extent = 20037508.342789244
@@ -45,7 +56,14 @@ def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
 
 
 def location_tile(latitude: float, longitude: float, zoom: int = 7) -> tuple[int, int, int]:
-    """Return the XYZ tile containing a geographic location."""
+    """! @brief Return the XYZ tile containing a geographic location.
+
+    @param latitude Latitude in decimal degrees north within Web Mercator coverage.
+    @param longitude Longitude in decimal degrees east from -180 through 180.
+    @param zoom XYZ zoom level from 0 through 9.
+    @return Zoom, column, and row of the containing tile, clamped at the grid edges.
+    @exception ValueError If the location is non-finite, outside the grid, or the zoom is invalid.
+    """
     if not (
         math.isfinite(latitude)
         and math.isfinite(longitude)
@@ -62,6 +80,11 @@ def location_tile(latitude: float, longitude: float, zoom: int = 7) -> tuple[int
 
 
 class ReflectivitySummary(TypedDict):
+    """! @brief Summarize pixel coverage and visible reflectivity in one numeric tile.
+
+    max_dbz is in dBZ and is None when no pixel is covered.
+    """
+
     total: int
     covered: int
     visible: int
@@ -69,7 +92,13 @@ class ReflectivitySummary(TypedDict):
 
 
 def reflectivity_summary(data: bytes) -> ReflectivitySummary:
-    """Count covered and visible-reflectivity pixels without confusing missing data with clear weather."""
+    """! @brief Count covered and visible-reflectivity pixels separately from missing data.
+
+    @param data Encoded single-band numeric image containing reflectivity in dBZ.
+    @return Counts of all pixels, valid covered pixels, pixels at or above 5 dBZ, and the covered
+        maximum in dBZ.
+    @exception ValueError If the decoded tile is not a supported numeric image.
+    """
     with Image.open(BytesIO(data)) as image:
         if image.mode not in ("F", "I", "I;16", "I;16B", "I;16L"):
             raise ValueError("HRRR did not produce raw single-band reflectivity")
@@ -88,11 +117,19 @@ def reflectivity_summary(data: bytes) -> ReflectivitySummary:
 
 
 class HrrrTileSource:
-    """Cache decoded fields and serialize native work to limit phone memory use."""
+    """! @brief Cache decoded fields and serialize native work to limit phone memory use."""
 
     def __init__(
         self, cache_root: str | Path, session: requests.Session, timeout: float = 30
     ) -> None:
+        """! @brief Configure on-demand HRRR download, decoding, and numeric tile extraction.
+
+        @param self HRRR numeric tile source.
+        @param cache_root Directory for GRIB2 fields and decoded rasters grouped by run and lead
+            time.
+        @param session Caller-owned HTTP session for ranged archive requests.
+        @param timeout Requests timeout for downloading a field, in seconds.
+        """
         self._root = Path(cache_root)
         self._session = session
         self._timeout = timeout
@@ -152,7 +189,22 @@ class HrrrTileSource:
             response.close()
 
     def tile(self, template: str, z: int, x: int, y: int) -> bytes:
-        """Return a numeric TIFF tile in Web Mercator for subsequent coloring."""
+        """! @brief Return a numeric TIFF tile in Web Mercator for subsequent coloring.
+
+        The source reuses cached decoded rasters and serializes GDAL work within this instance.
+
+        @param self HRRR numeric tile source.
+        @param template HRRR field reference containing a run, lead time, archive URL, and byte
+            range.
+        @param z XYZ zoom level from 0 through 9.
+        @param x Zero-based tile column, increasing east from the western edge.
+        @param y Zero-based tile row, increasing south from the northern edge.
+        @return Raw 256-by-256 Web Mercator TIFF bytes for the requested field.
+        @exception ValueError If tile coordinates or the field reference are invalid.
+        @exception RuntimeError If GDAL or the ranged GRIB2 response cannot supply a usable field.
+        @exception requests.RequestException If the archive request fails.
+        @exception OSError If a native process or cache file cannot be accessed.
+        """
         bounds = tile_bounds(z, x, y)
         parsed = urlparse(template)
         params = parse_qs(parsed.query, keep_blank_values=True)
@@ -295,7 +347,13 @@ class HrrrTileSource:
 def color_hrrr_reflectivity(
     data: bytes, color_table: tuple[tuple[int, tuple[int, int, int]], ...]
 ) -> bytes:
-    """Convert raw numeric reflectivity into a transparent PNG."""
+    """! @brief Convert raw numeric reflectivity into a transparent PNG.
+
+    @param data Encoded 256-by-256 single-band reflectivity image, in dBZ.
+    @param color_table Ordered pairs of dBZ reference values and RGB colors.
+    @return RGBA PNG with transparent invalid pixels and pixels below 5 dBZ.
+    @exception ValueError If the tile size or numeric mode is unsupported or the palette is empty.
+    """
     with Image.open(BytesIO(data)) as image:
         if image.mode not in ("F", "I", "I;16", "I;16B", "I;16L"):
             raise ValueError("HRRR did not produce raw single-band reflectivity")

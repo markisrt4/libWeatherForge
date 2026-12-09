@@ -1,1 +1,1 @@
-"""Optional radar tile rendering and caching."""
+"""! @brief Optional radar tile rendering and caching."""

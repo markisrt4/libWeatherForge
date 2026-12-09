@@ -1,4 +1,4 @@
-"""Compatibility import for the point forecast provider contract."""
+"""! @brief Compatibility import for the point forecast provider contract."""
 
 from weatherforge.weather_provider_if import WeatherProviderIf
 

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Hourly forecasts selected by coordinates and time."""
+"""! @brief Hourly forecasts selected by coordinates and time."""
 
 import math
 from collections.abc import Mapping, Sequence
@@ -18,19 +18,35 @@ __all__ = ["TimedForecast", "TimedForecastProvider", "TimedLocation"]
 
 
 class TimedForecastProvider(TimedForecastProviderIf):
-    """Fetch hourly Open-Meteo forecasts for a batch of location and time pairs."""
+    """! @brief Fetch hourly Open-Meteo forecasts for a batch of location and time pairs."""
 
     def __init__(self, session: requests.Session | None = None) -> None:
+        """! @brief Configure batched Open-Meteo queries for explicit points and times.
+
+        @param self Timed forecast adapter.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        """
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
 
     def close(self) -> None:
-        """Release pooled forecast connections."""
+        """! @brief Close the HTTP connection pool owned by the provider.
+
+        @param self Timed forecast adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     def forecast(self, locations: tuple[TimedLocation, ...]) -> tuple[TimedForecast, ...]:
-        """Return forecasts in input order using the nearest hour within one hour."""
+        """! @brief Return forecasts in input order using the nearest hour within one hour.
+
+        @param self Timed forecast adapter.
+        @param locations Geographic points in decimal degrees with offset-aware requested times.
+        @return One forecast per input, with the selected valid time in UTC.
+        @exception ValueError If an input has no nearby forecast or required provider data is
+            invalid.
+        @exception requests.RequestException If the Open-Meteo request fails.
+        """
         results = []
         for result in self.forecast_available(locations):
             if result is None:
@@ -41,7 +57,18 @@ class TimedForecastProvider(TimedForecastProviderIf):
     def forecast_available(
         self, locations: tuple[TimedLocation, ...]
     ) -> tuple[TimedForecast | None, ...]:
-        """Return one result per input, using None for times outside coverage."""
+        """! @brief Return one result per input, using None for times outside coverage.
+
+        Uses the nearest available model hour, including hours exactly one hour away.
+        Out-of-range measurements are represented by None in their forecast.
+
+        @param self Timed forecast adapter.
+        @param locations Geographic points in decimal degrees with offset-aware requested times.
+        @return Results with UTC valid times in input order, with None for times outside coverage.
+        @exception ValueError If the provider returns the wrong location count or has no hourly
+            times.
+        @exception requests.RequestException If the Open-Meteo request fails.
+        """
         if not locations:
             return ()
         params: dict[str, str | int] = {

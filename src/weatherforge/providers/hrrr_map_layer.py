@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Discover HRRR temperature and wind-speed fields."""
+"""! @brief Discover HRRR temperature and wind-speed fields."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -17,7 +17,15 @@ from weatherforge.radar_provider_if import RadarFrame
 
 
 def field_range(index: str, run: str, element: str, level: str) -> tuple[int, int | None]:
-    """Find exactly one selected HRRR field and its bounded GRIB message range."""
+    """! @brief Find exactly one selected HRRR field and its bounded GRIB message range.
+
+    @param index Text of the GRIB2 index corresponding to the forecast file.
+    @param run Model run identifier in UTC as YYYYMMDDHH.
+    @param element GRIB variable mnemonic, such as TMP.
+    @param level Exact GRIB level description.
+    @return Inclusive byte offsets, using None for an open-ended final message.
+    @exception ValueError If offsets are invalid or the field matches zero or multiple records.
+    """
     records = []
     for line in index.splitlines():
         parts = line.split(":")
@@ -40,21 +48,43 @@ def field_range(index: str, run: str, element: str, level: str) -> tuple[int, in
 
 
 class HrrrMapLayerProvider(MapLayerProviderIf):
-    """Select the nearest future hour from a recent CONUS HRRR run."""
+    """! @brief Select the nearest future hour from a recent CONUS HRRR run."""
 
     def __init__(
         self, session: requests.Session | None = None, clock: Callable[[], float] = time
     ) -> None:
+        """! @brief Configure discovery of NOAA HRRR temperature and wind fields.
+
+        @param self HRRR map layer adapter.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        @param clock Callable returning Unix seconds used to pick the next forecast hour.
+        """
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
         self._clock = clock
 
     def close(self) -> None:
-        """Release connections after pending work completes."""
+        """! @brief Close the internally created session after callers finish using the provider.
+
+        @param self HRRR map layer adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     def get_frame(self, kind: str) -> RadarFrame:
+        """! @brief Find a temperature or wind frame valid at the next UTC hour.
+
+        Missing index files trigger a search of older CONUS runs. Wind references
+        contain both components so the renderer can calculate speed.
+
+        @param self HRRR map layer adapter.
+        @param kind Layer to discover, either temperature or wind.
+        @return Timestamped frame with the selected GRIB byte ranges and a maximum zoom of 9.
+        @exception ValueError If the layer is unsupported or the GRIB index fields are invalid.
+        @exception RuntimeError If no recent run supplies the next-hour forecast.
+        @exception requests.RequestException If archive access fails for a reason other than a
+            missing index.
+        """
         if kind not in {"temperature", "wind"}:
             raise ValueError("Unsupported HRRR map layer")
         hour = int(self._clock()) // 3600 * 3600

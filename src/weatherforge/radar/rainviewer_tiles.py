@@ -1,4 +1,4 @@
-"""Download and cache RainViewer radar PNGs."""
+"""! @brief Download and cache RainViewer radar PNGs."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -14,7 +14,7 @@ from weatherforge.radar_provider_if import RadarFrame
 
 
 class RainViewerTileSource:
-    """Cache the original PNG and derive Classic colors on demand."""
+    """! @brief Cache the original PNG and derive Classic colors on demand."""
 
     def __init__(
         self,
@@ -24,6 +24,15 @@ class RainViewerTileSource:
         timeout_seconds: float = 10,
         tile_size: int = 256,
     ) -> None:
+        """! @brief Set up cache-backed retrieval of RainViewer radar tiles.
+
+        @param self RainViewer PNG tile source.
+        @param cache_root Directory for source and recolored PNGs, keyed by the source URL.
+        @param session Optional caller-owned HTTP session. A new session is owned by this source.
+        @param timeout_seconds Requests timeout for tile downloads, in seconds.
+        @param tile_size Square PNG dimension in pixels, either 256 or 512.
+        @exception ValueError If the expected tile dimension is unsupported.
+        """
         if tile_size not in (256, 512):
             raise ValueError("RainViewer tile size must be 256 or 512")
         self._root = Path(cache_root)
@@ -34,7 +43,10 @@ class RainViewerTileSource:
         self._lock = Lock()
 
     def close(self) -> None:
-        """Release the connection pool owned by this source."""
+        """! @brief Release the connection pool owned by this source.
+
+        @param self RainViewer PNG tile source.
+        """
         if self._owns_session:
             self._session.close()
 
@@ -46,7 +58,23 @@ class RainViewerTileSource:
         y: int,
         palette: RadarPalette = RadarPalette.UNIVERSAL,
     ) -> bytes:
-        """Return a valid PNG. A failed fetch can be retried on the next call."""
+        """! @brief Return a valid PNG. A failed fetch can be retried on the next call.
+
+        The instance serializes cache access and reuses a validated Universal PNG when
+        deriving Classic colors. Failed downloads or invalid responses are not cached.
+
+        @param self RainViewer PNG tile source.
+        @param frame RainViewer frame with an HTTPS tile URL template.
+        @param z XYZ zoom level within both the frame limit and the service limit of 7.
+        @param x Zero-based tile column, increasing east from the western edge.
+        @param y Zero-based tile row, increasing south from the northern edge.
+        @param palette Universal colors from RainViewer or derived Classic colors.
+        @return Validated or recolored PNG bytes for the requested tile.
+        @exception ValueError If coordinates or the URL are invalid or the response has the wrong
+            format or size.
+        @exception requests.RequestException If the tile download fails.
+        @exception OSError If the image cannot be decoded or the cache cannot be written.
+        """
         if not (0 <= z <= min(frame.max_zoom, 7) and 0 <= x < 2**z and 0 <= y < 2**z):
             raise ValueError("Invalid RainViewer tile coordinates")
         url = frame.tile_url.format(z=z, x=x, y=y)

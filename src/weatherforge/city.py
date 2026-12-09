@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Hourly city weather for a city weather map, using UTC throughout."""
+"""! @brief Hourly city weather for a city weather map, using UTC throughout."""
 
 import math
 from collections.abc import Mapping, Sequence
@@ -20,10 +20,18 @@ __all__ = ["CityWeatherHours", "CityWeatherProvider", "WeatherCity", "city_value
 def city_value(
     weather: CityWeatherHours, kind: str, hours: int, period: str, anchor: int
 ) -> float | None:
-    """Select an hourly snapshot or a complete rainfall total over 1–24 hours.
+    """! @brief Select an hourly snapshot or a complete rainfall total over 1–24 hours.
 
     Precipitation at time T is the amount in the preceding hour. Any missing
     hour makes a total unavailable, rather than quietly becoming zero rain.
+
+    @param weather Hourly UTC series for one named city.
+    @param kind Measurement to select, either temperature, wind, or precipitation.
+    @param hours Integer hour offset or accumulation length in the inclusive range 1–24.
+    @param period Direction relative to the anchor, either past or future.
+    @param anchor Reference hour as UTC Unix seconds.
+    @return Celsius, km/h, or millimeters as selected, or None if data is missing.
+    @exception ValueError If the view, direction, or number of hours is invalid.
     """
     if kind not in {"temperature", "wind", "precipitation"} or period not in {"past", "future"}:
         raise ValueError("Unknown city weather view")
@@ -45,19 +53,34 @@ def city_value(
 
 
 class CityWeatherProvider(CityWeatherProviderIf):
-    """Fetch recent model estimates and future hourly forecasts in one batch."""
+    """! @brief Fetch recent model estimates and future hourly forecasts in one batch."""
 
     def __init__(self, session: requests.Session | None = None) -> None:
+        """! @brief Set up an Open-Meteo city forecast adapter.
+
+        @param self City forecast adapter.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        """
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
 
     def close(self) -> None:
-        """Release the HTTP connection pool."""
+        """! @brief Close the HTTP connection pool owned by the provider.
+
+        @param self City forecast adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     def hourly(self, cities: tuple[WeatherCity, ...]) -> tuple[CityWeatherHours, ...]:
-        """Return matching Celsius/km/h/mm time series for up to twelve map cities."""
+        """! @brief Return matching Celsius/km/h/mm time series for up to twelve map cities.
+
+        @param self City forecast adapter.
+        @param cities Named locations in decimal degrees north and east, in requested order.
+        @return One series per city in input order, using UTC Unix seconds and None for gaps.
+        @exception ValueError If cities, response counts, timestamps, or units are invalid.
+        @exception requests.RequestException If the Open-Meteo request fails.
+        """
         if not cities:
             return ()
         if len(cities) > 12 or any(

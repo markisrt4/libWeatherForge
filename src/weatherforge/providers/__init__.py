@@ -1,1 +1,1 @@
-"""Adapters for external weather services."""
+"""! @brief Adapters for external weather services."""

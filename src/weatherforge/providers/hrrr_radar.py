@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Discover composite-reflectivity fields in NOAA's public HRRR GRIB2 archive."""
+"""! @brief Discover composite-reflectivity fields in NOAA's public HRRR GRIB2 archive."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -14,7 +14,13 @@ from weatherforge.radar_provider_if import RadarFrame, RadarProviderIf
 
 
 def reflectivity_range(index: str, run: str) -> tuple[int, int | None]:
-    """Find the REFC entire-atmosphere message and its inclusive byte range."""
+    """! @brief Find the REFC entire-atmosphere message and its inclusive byte range.
+
+    @param index Text of the GRIB2 index corresponding to the forecast file.
+    @param run Model run identifier in UTC as YYYYMMDDHH.
+    @return Inclusive byte offsets, using None for an open-ended final message.
+    @exception ValueError If offsets are invalid or the reflectivity field is ambiguous or missing.
+    """
     records = []
     for line in index.splitlines():
         parts = line.split(":")
@@ -42,7 +48,7 @@ def reflectivity_range(index: str, run: str) -> tuple[int, int | None]:
 
 
 class HrrrRadarProvider(RadarProviderIf):
-    """Select a complete HRRR run with six upcoming hourly CONUS forecasts."""
+    """! @brief Select a complete HRRR run with six upcoming hourly CONUS forecasts."""
 
     ARCHIVE = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"
 
@@ -53,22 +59,47 @@ class HrrrRadarProvider(RadarProviderIf):
         timeout_seconds: float = 20.0,
         clock: Callable[[], float] = time,
     ) -> None:
+        """! @brief Configure discovery of upcoming HRRR composite-reflectivity forecasts.
+
+        @param self HRRR reflectivity forecast adapter.
+        @param session Optional caller-owned HTTP session. A new session is owned by the provider.
+        @param timeout_seconds Requests timeout for each archive index request, in seconds.
+        @param clock Callable returning Unix seconds used to select candidate model runs.
+        """
         self._owns_session = session is None
         self._session = session if session is not None else requests.Session()
         self._timeout = timeout_seconds
         self._clock = clock
 
     def close(self) -> None:
-        """Close the HTTP session created by this provider."""
+        """! @brief Close the HTTP session created by this provider.
+
+        @param self HRRR reflectivity forecast adapter.
+        """
         if self._owns_session:
             self._session.close()
 
     @property
     def provider_id(self) -> str:
+        """! @brief Identify the NOAA HRRR forecast radar adapter.
+
+        @param self HRRR reflectivity forecast adapter.
+        @return Stable provider key hrrr.
+        """
         return "hrrr"
 
     def get_frames(self) -> tuple[RadarFrame, ...]:
-        """Discover model fields without downloading or rendering tiles."""
+        """! @brief Discover model fields without downloading or rendering tiles.
+
+        If an index is missing, try an older run as a unit so all six frames share a run.
+
+        @param self HRRR reflectivity forecast adapter.
+        @return Six CONUS reflectivity frames for the next UTC hours, ordered by valid time.
+        @exception RuntimeError If no recent run contains the entire six-hour window.
+        @exception ValueError If an available index has invalid or ambiguous field records.
+        @exception requests.RequestException If archive access fails for a reason other than a
+            missing index.
+        """
         now = int(self._clock())
         current_hour = now // 3600 * 3600
         # Fall back as a whole rather than mixing different model runs.

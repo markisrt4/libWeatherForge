@@ -125,6 +125,15 @@ and the sibling stage sequence `check`, `types`, `docs`, `size`, `test`,
 hosted test environment installs the API dependencies so it exercises the
 HTTP routes alongside the core library.
 
+The Doxygen docstring check covers every Python module under
+`src/weatherforge`, including the optional API and private protocol
+declarations. Document checked declarations with `"""! @brief`, every
+explicit parameter with `@param` (including `self` and `cls`), and
+annotated results with `@return` when they return a value. The repository's
+`tests/` and `component_test/` directories sit outside that source root.
+Provider interfaces also have a separate contract check for their parameter
+and return documentation.
+
 Hosted onboarding requires adding libWeatherForge to the central dispatch
 options and the read-only validation jobs' repository checks. The central
 type, unit, and build jobs also need a setup path that installs the project's

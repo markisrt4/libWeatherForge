@@ -1,4 +1,4 @@
-"""Public types for normalized weather forecasts."""
+"""! @brief Public types for normalized weather forecasts."""
 
 from weatherforge.models import (
     CurrentWeather,

@@ -1,4 +1,4 @@
-"""Optional HTTP interface for libWeatherForge."""
+"""! @brief Optional HTTP interface for libWeatherForge."""
 
 from weatherforge.api.app import create_app
 
