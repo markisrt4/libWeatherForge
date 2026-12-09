@@ -4,6 +4,7 @@ language = "python"
 profile = "library"
 
 [documentation]
+doxygen_docstrings = true
 interface_contracts = true
 doxygen_generate = true
 doxygen_version = "1.15.0"
