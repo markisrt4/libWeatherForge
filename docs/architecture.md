@@ -144,7 +144,7 @@ a read-only full gate pinned to the pushed commit SHA. Verify the aggregate
 merges. The sibling library jobs test and build on hosted Ubuntu with Python
 3.11, 3.12, and 3.13.
 
-The shared policy and hosted rollout are documented in [Forge CI](https://github.com/markisrt4/forge-ci).
+The shared policy and hosted rollout are documented in [Forge CI](https://github.com/markisrt4/ForgeMetalWare).
 
 ## Delivery order
 
