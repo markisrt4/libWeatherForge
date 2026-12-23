@@ -24,7 +24,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     outputs:
       revision: ${{ steps.package.outputs.revision }}
     steps:
@@ -47,15 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          python -c 'import sys, tomllib; assert tomllib.load(open("pyproject.toml", "rb"))["project"]["version"] == sys.argv[1]' "$version"
-          python -m pip install build
-          python -m build
-          wheel="dist/libweatherforge-$version-py3-none-any.whl"
-          sdist="dist/libweatherforge-$version.tar.gz"
-          test -s "$wheel" && test -s "$sdist"
-          python -m pip install "$wheel[api,moon,radar]"
-          python -m pip check
-          python component_test/weatherforge_tui.py --run offline
+          python -c 'import sys, tomllib; sys.exit(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"] != sys.argv[1])' "$version"
+          FORGE_CI_REGISTER_COMMANDS=0 bash scripts/install_forge_ci.sh
+          ci/forge quality --check --plain
+          bash scripts/smoke-release.sh
           (cd dist && sha256sum "libweatherforge-$version-py3-none-any.whl" "libweatherforge-$version.tar.gz" > SHA256SUMS)
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6

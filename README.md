@@ -74,7 +74,7 @@ offline mode to use a stored forecast without making a network request.
 
 With Doxygen 1.15.0 installed, run `doxygen Doxyfile` from the repository
 root. Open `build/doxygen/html/index.html` for the generated guide and Python
-reference. A provisioned Forge CI environment can use `forge-ci docs-build`.
+reference. A provisioned Forge CI environment can use `ci/forge docs-build`.
 
 ## Dependencies
 

@@ -153,6 +153,8 @@ activemq-data/
 .env
 .envrc
 .venv
+.venv-quality/
+.venv-quality.setup.lock/
 .venv-probe/
 env/
 venv/

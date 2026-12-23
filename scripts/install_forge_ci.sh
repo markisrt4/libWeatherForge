@@ -15,4 +15,4 @@ done
     cd "$artifact_dir"
     grep -E '^[0-9a-f]{64}  bootstrap_quality[.]sh$' SHA256SUMS | sha256sum -c -
 )
-bash "$artifact_dir/bootstrap_quality.sh" "$version" "$PWD"
+bash "$artifact_dir/bootstrap_quality.sh" "$version" "$PWD" -- bash scripts/setup-quality-env.sh
