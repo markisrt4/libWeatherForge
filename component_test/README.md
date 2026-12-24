@@ -15,7 +15,7 @@ python3 -m venv .venv-probe
 . .venv-probe/bin/activate
 python -m pip install build
 python -m build --wheel
-python -m pip install './dist/libweatherforge-0.1.0-py3-none-any.whl[api,moon,radar]'
+python -m pip install './dist/libweatherforge-0.1.1-py3-none-any.whl[api,moon,radar]'
 python -m pip check
 python component_test/weatherforge_tui.py
 ```
@@ -40,11 +40,10 @@ directory.
 
 ### Termux quality setup
 
-Activate the isolated environment that already has Forge CI installed, then
-run `bash scripts/setup-quality-env.sh` from the libWeatherForge root. On
-Termux it installs native Ruff and Pillow through `pkg`, then uses Forge CI
-to link just Pillow into that environment. The full gate type-checks the
-radar modules and needs Pillow even without running live tile probes.
+Run `bash scripts/install_forge_ci.sh` from the repository root to provision
+`.venv-quality`. On Termux the setup script installs native Ruff and Pillow
+through `pkg`, then uses Forge CI to link Pillow into that environment.
+The full gate type-checks radar modules and needs Pillow even without live probes.
 Forge CI still checks the native Ruff version against its pin. Use Linux for
 the full gate if Termux's package version differs. GDAL is only needed for
 live HRRR rendering.
